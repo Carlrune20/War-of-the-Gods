@@ -584,7 +584,7 @@ public final class Lobby {
             setup.players.putAll(slot.players);
             teams.add(setup);
         }
-        long gameSeed = seed.isEmpty() ? new Random().nextLong() : CommandRts.parseSeed(seed);
+        long gameSeed = seed.isEmpty() ? new Random().nextLong() : RtsGameCommands.parseSeed(seed);
         close();
         Game game = GameManager.newGame(size, teams, gameSeed, units, GameMap.byId(map));
         CommandRts.broadcast(
