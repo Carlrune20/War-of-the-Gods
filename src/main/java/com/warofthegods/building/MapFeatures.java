@@ -76,6 +76,7 @@ public final class MapFeatures {
         }
         for (Team team : teams) {
             Buildings.get()
+                .towers()
                 .raiseStartingTowers(game, world, team);
         }
         int n = Math.max(2, teams.size());

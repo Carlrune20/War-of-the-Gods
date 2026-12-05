@@ -12,7 +12,7 @@ import net.minecraft.world.WorldServer;
 
 import com.warofthegods.WarOfTheGods;
 import com.warofthegods.ai.AiPlayers.State;
-import com.warofthegods.building.Buildings;
+import com.warofthegods.building.Training;
 import com.warofthegods.game.Building;
 import com.warofthegods.game.BuildingType;
 import com.warofthegods.game.Game;
@@ -91,7 +91,7 @@ final class AiArmy {
         }
         for (Building building : game.getBuildings(team)) {
             if (!building.isComplete() || building.getQueue()
-                .size() >= AiPlayers.QUEUE || Buildings.room(game, team) <= 0) {
+                .size() >= AiPlayers.QUEUE || Training.room(game, team) <= 0) {
                 continue;
             }
             UnitKind trains = building.type == BuildingType.BARRACKS ? UnitKind.SOLDIER

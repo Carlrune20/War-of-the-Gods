@@ -27,7 +27,12 @@ import net.minecraft.util.MathHelper;
 import net.minecraft.world.WorldServer;
 
 import com.warofthegods.Config;
+import com.warofthegods.building.BridgePlanner;
 import com.warofthegods.building.Buildings;
+import com.warofthegods.building.Harvests;
+import com.warofthegods.building.Research;
+import com.warofthegods.building.Training;
+import com.warofthegods.building.Walls;
 import com.warofthegods.game.Building;
 import com.warofthegods.game.BuildingType;
 import com.warofthegods.game.Faction;
@@ -911,7 +916,7 @@ public class CommandRts extends CommandBase {
             }
             if (building.type.isWorkplace() && building.isComplete()) {
                 line.append(", ")
-                    .append(Buildings.countWorkers(building))
+                    .append(Harvests.countWorkers(building))
                     .append(" working");
             }
             send(sender, line.toString());
@@ -931,12 +936,14 @@ public class CommandRts extends CommandBase {
         int z1 = MathHelper.floor_double(coordinate(sender, args[2], false));
         int x2 = MathHelper.floor_double(coordinate(sender, args[3], true));
         int z2 = MathHelper.floor_double(coordinate(sender, args[4], false));
-        Buildings.WallPlan plan = Buildings.get()
+        Walls.WallPlan plan = Buildings.get()
+            .walls()
             .planWall(game, GameWorld.getWorld(), team, x1, z1, x2, z2);
         if (plan.problem != null) {
             throw new CommandException(plan.problem);
         }
         List<Building> sites = Buildings.get()
+            .walls()
             .startWall(game, team, plan);
         List<EntityUnit> idle = new ArrayList<>();
         for (EntityUnit unit : Units.get()
@@ -986,12 +993,14 @@ public class CommandRts extends CommandBase {
         int z1 = MathHelper.floor_double(coordinate(sender, args[2], false));
         int x2 = MathHelper.floor_double(coordinate(sender, args[3], true));
         int z2 = MathHelper.floor_double(coordinate(sender, args[4], false));
-        Buildings.BridgePlan plan = Buildings.get()
+        BridgePlanner.BridgePlan plan = Buildings.get()
+            .bridges()
             .planBridge(game, GameWorld.getWorld(), team, x1, z1, x2, z2);
         if (plan.problem != null) {
             throw new CommandException(plan.problem);
         }
         List<Building> sites = Buildings.get()
+            .bridges()
             .startBridge(game, team, plan);
         List<EntityUnit> idle = new ArrayList<>();
         for (EntityUnit unit : Units.get()
@@ -1026,11 +1035,12 @@ public class CommandRts extends CommandBase {
         if (building == null) {
             throw new CommandException("There is no building #%s", args[0]);
         }
-        String problem = Buildings.gateProblem(building);
+        String problem = Walls.gateProblem(building);
         if (problem != null) {
             throw new CommandException(problem);
         }
         Building gate = Buildings.get()
+            .walls()
             .makeGate(game, GameWorld.getWorld(), building);
         send(sender, "Made wall #" + building.id + " " + gate.describe(game));
     }
@@ -1157,7 +1167,7 @@ public class CommandRts extends CommandBase {
             if (building.type.trainsFor(team.getFaction())
                 .contains(kind) && building.isComplete()) {
                 if (!kind.isAnimal()) {
-                    count = Math.min(count, Buildings.room(game, team));
+                    count = Math.min(count, Training.room(game, team));
                 }
                 for (int i = 0; i < count; i++) {
                     building.enqueue(kind);
@@ -1189,7 +1199,7 @@ public class CommandRts extends CommandBase {
             throw new CommandException("%s cannot go up a level", building.describe(game));
         }
         building.cancelResearch();
-        Buildings.advanceAge(game, building);
+        Research.advanceAge(game, building);
         send(sender, "Upgraded " + building.describe(game));
     }
 

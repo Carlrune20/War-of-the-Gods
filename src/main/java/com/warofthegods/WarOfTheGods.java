@@ -218,6 +218,7 @@ public class WarOfTheGods {
             .bus()
             .register(buildings);
         MinecraftForge.EVENT_BUS.register(buildings);
+        MinecraftForge.EVENT_BUS.register(buildings.walls());
         BuildingCommands.register();
         MinecraftForge.EVENT_BUS.register(new Shop());
         FMLCommonHandler.instance()

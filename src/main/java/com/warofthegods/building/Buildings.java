@@ -6,7 +6,6 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -16,8 +15,6 @@ import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.monster.EntityCreeper;
-import net.minecraft.entity.passive.EntityAnimal;
-import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
 import net.minecraft.util.AxisAlignedBB;
@@ -27,14 +24,12 @@ import net.minecraft.world.ChunkPosition;
 import net.minecraft.world.Explosion;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.DimensionManager;
-import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.world.BlockEvent;
 import net.minecraftforge.event.world.ExplosionEvent;
 
 import com.warofthegods.Config;
 import com.warofthegods.WarOfTheGods;
 import com.warofthegods.block.BlockBanner;
-import com.warofthegods.game.BridgeLine;
 import com.warofthegods.game.Building;
 import com.warofthegods.game.BuildingType;
 import com.warofthegods.game.Faction;
@@ -42,16 +37,11 @@ import com.warofthegods.game.Game;
 import com.warofthegods.game.GameManager;
 import com.warofthegods.game.GoldMine;
 import com.warofthegods.game.Perf;
-import com.warofthegods.game.Resource;
 import com.warofthegods.game.Ruin;
 import com.warofthegods.game.Settlement;
 import com.warofthegods.game.Team;
-import com.warofthegods.game.UnitKind;
-import com.warofthegods.game.Upgrade;
-import com.warofthegods.game.WallLine;
 import com.warofthegods.rts.AttackAlerts;
 import com.warofthegods.shop.Shop;
-import com.warofthegods.unit.EntityTeamArrow;
 import com.warofthegods.unit.EntityTrebuchetStone;
 import com.warofthegods.unit.EntityUnit;
 import com.warofthegods.unit.Justice;
@@ -73,14 +63,12 @@ import cpw.mods.fml.common.gameevent.TickEvent;
 public final class Buildings {
 
     /** Ticks between looking over all buildings. */
-    private static final int INTERVAL = 10;
+    static final int INTERVAL = 10;
     /** Armadyl's eye: what each look costs in favor, how far round its spot it sees, for how long, how often. */
     public static final int EYE_FAVOR = 3;
     public static final double EYE_RADIUS = 24;
     public static final int EYE_TICKS = 200;
     public static final int EYE_COOLDOWN = 6000;
-    /** Blocks from a gate's middle within which the team's own people and its allies open it. */
-    private static final double GATE_REACH = 7;
     /** Blocks kept free between buildings. */
     public static final int GAP = 2;
     /** Most of a footprint that may be water. */
@@ -96,18 +84,22 @@ public final class Buildings {
 
     /** Structures put into the world per interval, as big ones take a while. */
     private static final int PASTES_PER_INTERVAL = 2;
-    /** Blocks above the ground a knights' fortress shoots from: the top of its curtain walls. */
-    private static final int FORTRESS_SHOOT_HEIGHT = 9;
 
     private final EnumMap<BuildingType, Schematic> schematics = new EnumMap<>(BuildingType.class);
     /** Every look of every building, by faction folder and name, such as zamorak/house_l2_d1. */
     private final Map<String, Schematic> variants = new HashMap<>();
     /** Looks cut short, by the look they were cut from and how long they are. */
     private final Map<Schematic, Schematic[]> shortCuts = new IdentityHashMap<>();
-    private final Map<Integer, Integer> harvestTicks = new HashMap<>();
-    private final Map<Integer, Integer> shotTicks = new HashMap<>();
     private final MapFeatures features = new MapFeatures();
-    private int ticks;
+    int ticks;
+
+    private final Training training = new Training();
+    private final Worship worship = new Worship();
+    private final Harvests harvests = new Harvests();
+    private final Research research = new Research();
+    private final Walls walls = new Walls(this);
+    private final BridgePlanner bridges = new BridgePlanner(this);
+    private final Towers towers = new Towers(this);
 
     public Buildings() {
         instance = this;
@@ -123,6 +115,41 @@ public final class Buildings {
 
     public static Buildings get() {
         return instance;
+    }
+
+    /** Training units at buildings. */
+    public Training training() {
+        return training;
+    }
+
+    /** Priests and monks at temples, and the stone circle. */
+    public Worship worship() {
+        return worship;
+    }
+
+    /** What workers at farms, mines and the like bring in. */
+    public Harvests harvests() {
+        return harvests;
+    }
+
+    /** Levels, ages and upgrades researched at buildings. */
+    public Research research() {
+        return research;
+    }
+
+    /** Walls and their gates. */
+    public Walls walls() {
+        return walls;
+    }
+
+    /** Bridges workers build. */
+    public BridgePlanner bridges() {
+        return bridges;
+    }
+
+    /** Towers and fortresses shooting at enemies. */
+    public Towers towers() {
+        return towers;
     }
 
     /** The settlements and gold mines of the map. */
@@ -200,24 +227,24 @@ public final class Buildings {
         Game game = DimensionManager.getWorld(0) == null ? null : GameManager.getGame();
         WorldServer world = DimensionManager.getWorld(GameWorld.dimensionId());
         if (game == null || world == null) {
-            harvestTicks.clear();
+            harvests.clear();
             return;
         }
         placeTownHalls(game, world);
         features.placeBridgesIfDue(game, world);
         features.placeIfDue(game, world);
         construct(game, world);
-        train(game);
-        harvest(game);
-        worship(game, world);
-        glowEyes(game, world);
-        research(game);
-        shoot(game, world);
-        gates(game, world);
+        training.tick(game);
+        harvests.tick(game);
+        worship.tick(game, world);
+        Worship.glowEyes(game, world);
+        research.tick(game);
+        towers.tick(game, world);
+        walls.tickGates(game, world);
         if (ticks % (INTERVAL * 2) == 0) {
-            keepAnimalsOut(game, world);
+            Walls.keepAnimalsOut(game, world);
         }
-        keepUpWithAge(game);
+        Research.keepUpWithAge(game);
         updateLooks(game, world);
         smoulder(game, world);
     }
@@ -755,1013 +782,6 @@ public final class Buildings {
             .blocksChanged(world, building.minX - 1, building.minZ - 1, building.getMaxX() + 1, building.getMaxZ() + 1);
     }
 
-    // ---------------------------------------------------------------- training
-
-    /** Units the team has room for: what its buildings house, less units it has and has waiting to train. */
-    public static int room(Game game, Team team) {
-        return game.getPopulationCap(team) - game.countUnits(team) - game.countQueued(team);
-    }
-
-    /**
-     * Buildings set to train a kind over and over queue one more of it whenever their queue runs empty, paying for it
-     * as a click would; one whose team cannot pay or has no room waits until it can.
-     */
-    private static void autoTrain(Game game) {
-        for (Building building : game.getBuildings()) {
-            UnitKind kind = building.getAutoTrain();
-            if (kind == null || !building.isComplete()
-                || !building.getQueue()
-                    .isEmpty()) {
-                continue;
-            }
-            Team team = game.getTeam(building.team);
-            if (team == null || team.isDefeated()
-                || !kind.unlockedFor(team)
-                || !kind.isAnimal() && room(game, team) <= 0
-                || game.heroRoom(team, kind) <= 0) {
-                continue;
-            }
-            if (team.spend(kind.cost())) {
-                building.enqueue(kind);
-            }
-        }
-    }
-
-    private void train(Game game) {
-        autoTrain(game);
-        for (Building building : new ArrayList<>(game.getBuildings())) {
-            if (!building.isComplete() || building.getQueue()
-                .isEmpty()) {
-                continue;
-            }
-            Team team = game.getTeam(building.team);
-            // A lesser demon is summoned only while enough dark wizards stand at the stone circle.
-            if (building.type == BuildingType.STONE_CIRCLE) {
-                if (countSummoners(game, building) < SUMMONERS) {
-                    continue;
-                }
-                GameWorld.getWorld()
-                    .func_147487_a(
-                        "portal",
-                        building.getCenterX(),
-                        building.groundY + 1.5,
-                        building.getCenterZ(),
-                        20,
-                        1.5,
-                        0.5,
-                        1.5,
-                        0.5);
-            }
-            UnitKind trained = building.train(
-                INTERVAL,
-                building.getQueue()
-                    .get(0)
-                    .trainTicks());
-            if (team == null || trained == null) {
-                continue;
-            }
-            double[] door = building.getDoorstep();
-            if (trained.isAnimal()) {
-                // A horse for players to ride, not a unit: out it comes, saddled, whatever the team's room.
-                Units.get()
-                    .spawnHorse(team, door[0], door[1]);
-                WarOfTheGods.LOG.info("{} trained a horse", building.describe(game));
-                continue;
-            }
-            List<EntityUnit> spawned = Units.get()
-                .spawn(game, team, trained, 1, door[0], door[1]);
-            if (spawned.isEmpty()) {
-                // Over the limit after all, such as after an op spawned units; try again later.
-                building.requeueFirst(trained, building.wasLastTrainedByAi());
-            } else {
-                for (EntityUnit unit : spawned) {
-                    unit.setTrainedAt(building.id);
-                    unit.setAiControlled(building.wasLastTrainedByAi());
-                }
-                double[] rally = building.getRally();
-                if (rally != null) {
-                    Units.get()
-                        .orderMove(spawned, rally[0], rally[1]);
-                }
-                if (trained == UnitKind.LESSER_DEMON) {
-                    // Summoned in a blast of fire and smoke.
-                    WorldServer world = GameWorld.getWorld();
-                    world.func_147487_a("lava", door[0], building.groundY + 1, door[1], 30, 1, 1, 1, 0.1);
-                    world.func_147487_a("largesmoke", door[0], building.groundY + 1, door[1], 40, 1, 1.5, 1, 0.05);
-                    world.playSoundEffect(door[0], building.groundY + 1, door[1], "mob.wither.spawn", 1.0F, 1.2F);
-                }
-                WarOfTheGods.LOG.info(
-                    "{} trained {}",
-                    building.describe(game),
-                    spawned.get(0)
-                        .getLabel());
-            }
-        }
-    }
-
-    // ---------------------------------------------------------------- worship
-
-    /** Blocks from a chaos temple a chaos priest prays at, and most priests one temple has room for. */
-    public static final double TEMPLE_RANGE = 8;
-    public static final int PRIESTS_PER_TEMPLE = 5;
-    /** How near a stone circle's stones dark wizards stand, or inside it, to summon, and how many it takes. */
-    public static final double CIRCLE_REACH = 3;
-    public static final int SUMMONERS = 4;
-
-    /** Favor each team has earned towards its next whole one, by team id. */
-    private final Map<String, Double> favorDue = new HashMap<>();
-
-    /**
-     * The gods grant favor: Zamorak for each chaos priest standing praying by one of its team's chaos temples, up to
-     * five a temple, and Saradomin for each monk alive.
-     */
-    private void worship(Game game, WorldServer world) {
-        Map<Integer, Integer> praying = new HashMap<>();
-        for (EntityUnit unit : Units.get()
-            .getLoaded()) {
-            double seconds;
-            if (unit.getKind() == UnitKind.MONK) {
-                seconds = Config.monkFavorSeconds;
-            } else if (unit.getKind()
-                .praysAtTemple()) {
-                    Building temple = templeOf(game, unit);
-                    if (temple == null || praying.merge(temple.id, 1, Integer::sum) > PRIESTS_PER_TEMPLE) {
-                        continue;
-                    }
-                    unit.pray(temple);
-                    if (unit.getKind() == UnitKind.ARMADYL_PRIEST) {
-                        seconds = Heights.isHigh(world, temple) ? Config.armadylPriestHighFavorSeconds
-                            : Config.armadylPriestFavorSeconds;
-                    } else {
-                        seconds = unit.getKind() == UnitKind.GOBLIN_PRIEST ? Config.goblinPriestFavorSeconds
-                            : Config.priestFavorSeconds;
-                    }
-                } else {
-                    continue;
-                }
-            favorDue.merge(unit.getTeamId(), INTERVAL / (seconds * 20), Double::sum);
-        }
-        for (Map.Entry<String, Double> due : favorDue.entrySet()) {
-            int whole = (int) Math.floor(due.getValue());
-            if (whole > 0) {
-                Team team = game.getTeam(due.getKey());
-                if (team != null) {
-                    team.addResource(Resource.FAVOR, whole);
-                }
-                due.setValue(due.getValue() - whole);
-            }
-        }
-    }
-
-    /** A glowing eye over each spot Armadyl's eye watches, so the team watched can see it is being scouted. */
-    private static void glowEyes(Game game, WorldServer world) {
-        long now = world.getTotalWorldTime();
-        for (Team team : game.getTeams()) {
-            double[] eye = team.getEye(now);
-            if (eye == null) {
-                continue;
-            }
-            double y = world.getHeightValue((int) Math.floor(eye[0]), (int) Math.floor(eye[1])) + 8;
-            for (int i = 0; i < 16; i++) {
-                double angle = 2 * Math.PI * i / 16;
-                world.func_147487_a(
-                    "magicCrit",
-                    eye[0] + Math.cos(angle) * 2,
-                    y + Math.sin(angle),
-                    eye[1],
-                    1,
-                    0,
-                    0,
-                    0,
-                    0);
-            }
-            world.func_147487_a("enchantmenttable", eye[0], y, eye[1], 12, 0.3, 0.3, 0.3, 0.5);
-        }
-    }
-
-    /** The finished temple of its team and god a priest stands idle by, chaos, Bandos or Armadyl, or null. */
-    private static Building templeOf(Game game, EntityUnit priest) {
-        if (priest.getOrder() != EntityUnit.Order.IDLE) {
-            return null;
-        }
-        BuildingType temple = priest.getKind() == UnitKind.GOBLIN_PRIEST ? BuildingType.BANDOS_TEMPLE
-            : priest.getKind() == UnitKind.ARMADYL_PRIEST ? BuildingType.ARMADYL_TEMPLE : BuildingType.CHAOS_TEMPLE;
-        for (Building building : game.getBuildings()) {
-            if (building.type == temple && building.isComplete()
-                && building.team.equals(priest.getTeamId())
-                && building.distanceTo(priest.posX, priest.posZ) <= TEMPLE_RANGE) {
-                return building;
-            }
-        }
-        return null;
-    }
-
-    /** Dark wizards of the stone circle's team standing at it, to summon a lesser demon. */
-    public static int countSummoners(Game game, Building circle) {
-        int count = 0;
-        for (EntityUnit unit : Units.get()
-            .getLoaded()) {
-            if (unit.getKind() == UnitKind.DARK_WIZARD && unit.getTeamId()
-                .equals(circle.team) && circle.distanceTo(unit.posX, unit.posZ) <= CIRCLE_REACH) {
-                count++;
-            }
-        }
-        return count;
-    }
-
-    // ---------------------------------------------------------------- gathering
-
-    /** Workers working at a farm, up to how many it has work for. */
-    public static int countWorkers(Building workplace) {
-        return Math.min(workersAt(workplace).size(), workplace.type.maxWorkers());
-    }
-
-    private static List<EntityUnit> workersAt(Building workplace) {
-        List<EntityUnit> workers = new ArrayList<>();
-        for (EntityUnit unit : Units.get()
-            .getLoaded()) {
-            if (unit.isWorkingAt(workplace.id)) {
-                workers.add(unit);
-            }
-        }
-        // The first to come keep their place when more come than there is work for.
-        workers.sort((a, b) -> Integer.compare(a.getEntityId(), b.getEntityId()));
-        return workers;
-    }
-
-    /** Hands each harvest to the workers at farms and quarries, who carry it to a town hall or storehouse. */
-    private void harvest(Game game) {
-        int ticksPerHarvest = Config.farmYieldSeconds * 20;
-        for (Building workplace : game.getBuildings()) {
-            if (!workplace.type.isWorkplace() || !workplace.isComplete()) {
-                continue;
-            }
-            List<EntityUnit> workers = workersAt(workplace);
-            if (workers.isEmpty()) {
-                harvestTicks.remove(workplace.id);
-                continue;
-            }
-            int elapsed = harvestTicks.getOrDefault(workplace.id, 0) + INTERVAL;
-            if (elapsed < ticksPerHarvest) {
-                harvestTicks.put(workplace.id, elapsed);
-                continue;
-            }
-            harvestTicks.put(workplace.id, 0);
-            long[] yield = harvestOf(game, workplace);
-            for (EntityUnit worker : workers.subList(0, Math.min(workers.size(), workplace.type.maxWorkers()))) {
-                worker.gather(yield);
-            }
-        }
-    }
-
-    /** What one worker gathers at a workplace per harvest, with its level and the team's upgrades. */
-    public static long[] harvestOf(Game game, Building workplace) {
-        long[] yield = workplace.type.yield(workplace.getLevel());
-        Team team = game.getTeam(workplace.team);
-        // Iron tools yield half again as much, diamond ones twice as much.
-        int halves = 2;
-        if (team != null && workplace.type == BuildingType.FARM) {
-            halves = team.has(Upgrade.DIAMOND_HOES) ? 4 : team.has(Upgrade.PLOUGHS) ? 3 : 2;
-        } else if (team != null && workplace.type == BuildingType.QUARRY) {
-            halves = team.has(Upgrade.DIAMOND_PICKAXES) ? 4 : team.has(Upgrade.PICKAXES) ? 3 : 2;
-        }
-        for (int i = 0; i < yield.length; i++) {
-            yield[i] = yield[i] * halves / 2;
-        }
-        return yield;
-    }
-
-    // ---------------------------------------------------------------- levels and research
-
-    /** Ticks a building takes over what it researches. */
-    public static int researchTicks(Building building) {
-        if (Building.LEVEL_UP.equals(building.getResearch())) {
-            return building.type.upgradeTicks(building.getLevel() + 1);
-        }
-        Upgrade upgrade = Upgrade.byId(building.getResearch());
-        return upgrade == null ? 1 : upgrade.ticks();
-    }
-
-    /**
-     * Why the building cannot go up a level now, or null if it can, leaving out whether the team can pay. Only the
-     * town center goes up, taking its team into the next age; the other buildings follow by themselves.
-     */
-    public static String levelUpProblem(Game game, Building building) {
-        if (building.type != BuildingType.TOWN_HALL) {
-            return "Buildings take on the look of each new tier by themselves; advance the town center instead";
-        }
-        if (!building.isComplete()) {
-            return "It is not built yet";
-        }
-        Team team = game.getTeam(building.team);
-        if (team == null || game.getAge(team) >= building.type.levels) {
-            return "Your town is in its last tier";
-        }
-        if (building.getResearch() != null) {
-            return "It is busy";
-        }
-        for (Building other : game.getBuildings(team)) {
-            if (Building.LEVEL_UP.equals(other.getResearch())) {
-                return "Another town center is already advancing";
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Takes the team of a town center into the next age: its town centers go up a level, and every other building of
-     * the team takes on the new age's look with them.
-     */
-    public static void advanceAge(Game game, Building center) {
-        Team team = game.getTeam(center.team);
-        if (team != null) {
-            team.setAge(game.getAge(team) + 1);
-        }
-        keepUpWithAge(game);
-    }
-
-    /**
-     * Every finished building looks the age its team is in, as far as it has a look for it. Levels change only how
-     * buildings look, so this takes nothing from them and gives them nothing. The age belongs to the team, so it stays
-     * when the team loses its town centers.
-     */
-    private static void keepUpWithAge(Game game) {
-        for (Building building : game.getBuildings()) {
-            if (!building.isComplete()) {
-                continue;
-            }
-            Team team = game.getTeam(building.team);
-            int level = building.type.isWall() ? wallLevel(team)
-                : Math.min(building.type.levels, team == null ? 1 : game.getAge(team));
-            if (building.getLevel() != level) {
-                if (Building.LEVEL_UP.equals(building.getResearch())) {
-                    // Going up by itself from before ages did it for every building.
-                    building.cancelResearch();
-                }
-                building.setLevel(level);
-            }
-        }
-    }
-
-    /** The look of a team's walls: 1 wood, 2 stone with stone walls, 3 stone brick with citadel walls. */
-    public static int wallLevel(Team team) {
-        if (team == null) {
-            return 1;
-        }
-        return team.has(Upgrade.CITADEL_WALLS) ? 3 : team.has(Upgrade.STONE_WALLS) ? 2 : 1;
-    }
-
-    /** Why the upgrade cannot be researched at the building now, or null; leaves out whether the team can pay. */
-    public static String researchProblem(Game game, Building building, Upgrade upgrade) {
-        Team team = game.getTeam(building.team);
-        if (building.type != upgrade.at) {
-            return "That is researched at the " + upgrade.at.displayName.toLowerCase();
-        }
-        if (!building.isComplete()) {
-            return "It is not built yet";
-        }
-        if (team != null && upgrade.faction() != null && upgrade.faction() != team.getFaction()) {
-            return "Only " + upgrade.faction().displayName + "'s teams research that";
-        }
-        if (team != null && team.has(upgrade)) {
-            return "Already researched";
-        }
-        for (Building other : game.getBuildings()) {
-            if (other.team.equals(building.team) && upgrade.id.equals(other.getResearch())) {
-                return "Already being researched";
-            }
-        }
-        if (building.getResearch() != null) {
-            return "It is busy";
-        }
-        if (team == null || game.getAge(team) < upgrade.level) {
-            return "Your town has to reach " + BuildingType.ageName(upgrade.level) + " first";
-        }
-        Upgrade first = upgrade.requires();
-        if (first != null && !team.has(first)) {
-            return "Research " + first.displayName.toLowerCase() + " first";
-        }
-        return null;
-    }
-
-    /** Moves research and level-ups along, and finishes what is done. */
-    private void research(Game game) {
-        for (Building building : new ArrayList<>(game.getBuildings())) {
-            if (!building.isComplete() || building.getResearch() == null) {
-                continue;
-            }
-            String done = building.research(INTERVAL, researchTicks(building));
-            if (done == null) {
-                continue;
-            }
-            Team team = game.getTeam(building.team);
-            if (Building.LEVEL_UP.equals(done)) {
-                if (building.type == BuildingType.TOWN_HALL) {
-                    advanceAge(game, building);
-                }
-                WarOfTheGods.LOG.info("Upgraded {}", building.describe(game));
-                continue;
-            }
-            Upgrade upgrade = Upgrade.byId(done);
-            if (team == null || upgrade == null) {
-                continue;
-            }
-            Map<Building, Integer> before = new HashMap<>();
-            for (Building own : game.getBuildings(team)) {
-                before.put(own, own.getMaxHealth());
-            }
-            team.addUpgrade(upgrade);
-            for (Map.Entry<Building, Integer> entry : before.entrySet()) {
-                entry.getKey()
-                    .addMaxHealth(entry.getValue());
-            }
-            for (EntityUnit unit : Units.get()
-                .getUnits(team)) {
-                unit.applyUpgrades(team);
-            }
-            WarOfTheGods.LOG.info("{} researched {}", team.getName(), upgrade.displayName.toLowerCase());
-        }
-    }
-
-    // ---------------------------------------------------------------- walls
-
-    /** Why a wall planned where the team has all of it already cannot go there. */
-    public static final String WALL_THERE = "There is wall there already";
-
-    /** A wall laid out from one point to another: a plan for each of its pieces, or why it cannot go there. */
-    public static final class WallPlan {
-
-        public final List<Plan> pieces;
-        public final String problem;
-
-        WallPlan(List<Plan> pieces, String problem) {
-            this.pieces = pieces;
-            this.problem = problem;
-        }
-    }
-
-    /**
-     * Lays a wall out from x1, z1 to x2, z2 (see {@link WallLine}). An end on one of the team's towers starts from
-     * the tower's middle, and the pieces on the tower are left out, so the wall runs up to it; pieces where the team
-     * already has wall are left out too.
-     */
-    public WallPlan planWall(Game game, WorldServer world, Team team, int x1, int z1, int x2, int z2) {
-        return planWall(game, world, team, x1, z1, x2, z2, 0, 0, false);
-    }
-
-    /**
-     * Lays a wall out as above, bent out by outX, outZ round what is in the way (see {@link WallLine#bent}). Closed,
-     * a short segment that cannot go where it would close a gap fails the plan rather than being left out, so the
-     * wall has no hole.
-     */
-    public WallPlan planWall(Game game, WorldServer world, Team team, int x1, int z1, int x2, int z2, int outX,
-        int outZ, boolean closed) {
-        Building from = towerAt(game, team, x1, z1);
-        if (from != null) {
-            x1 = (int) Math.floor(from.getCenterX());
-            z1 = (int) Math.floor(from.getCenterZ());
-        }
-        Building to = towerAt(game, team, x2, z2);
-        if (to != null) {
-            x2 = (int) Math.floor(to.getCenterX());
-            z2 = (int) Math.floor(to.getCenterZ());
-        }
-        List<WallLine.Piece> pieces = WallLine.bent(x1, z1, x2, z2, outX, outZ, (minX, minZ) -> {
-            int[] box = null;
-            for (Building building : game.getBuildings(team)) {
-                if ((building.type == BuildingType.TOWER || building.type.isWall())
-                    && building.overlaps(minX, minZ, WallLine.SIZE, WallLine.SIZE, 0)) {
-                    box = union(box, building.minX, building.minZ, building.sizeX, building.sizeZ);
-                }
-            }
-            return box;
-        });
-        List<Plan> plans = new ArrayList<>();
-        for (WallLine.Piece piece : pieces) {
-            String problem = wallPieceProblem(game, world, piece);
-            if (problem != null) {
-                if (piece.isShort() && !closed) {
-                    // A short segment only closes a gap; the wall stands without it.
-                    continue;
-                }
-                return new WallPlan(plans, problem);
-            }
-            Site site = survey(world, piece.minX, piece.minZ, piece.sizeX, piece.sizeZ);
-            plans.add(
-                new Plan(
-                    piece.type(),
-                    piece.minX,
-                    piece.minZ,
-                    piece.sizeX,
-                    piece.sizeZ,
-                    piece.rotation,
-                    site.groundY,
-                    null));
-        }
-        if (plans.isEmpty()) {
-            return new WallPlan(plans, WALL_THERE);
-        }
-        return new WallPlan(plans, null);
-    }
-
-    /** The box holding box, if any, and the one given; each as min x, min z, size x, size z. */
-    private static int[] union(int[] box, int minX, int minZ, int sizeX, int sizeZ) {
-        if (box == null) {
-            return new int[] { minX, minZ, sizeX, sizeZ };
-        }
-        int x = Math.min(box[0], minX);
-        int z = Math.min(box[1], minZ);
-        return new int[] { x, z, Math.max(box[0] + box[2], minX + sizeX) - x,
-            Math.max(box[1] + box[3], minZ + sizeZ) - z };
-    }
-
-    /** Why a piece of wall cannot go where it is, or null. Walls follow the ground, however steep. */
-    private static String wallPieceProblem(Game game, WorldServer world, WallLine.Piece piece) {
-        int sizeX = piece.sizeX;
-        int sizeZ = piece.sizeZ;
-        if (piece.minX < game.getMinX() || piece.minZ < game.getMinZ()
-            || piece.minX + sizeX - 1 > game.getMaxX()
-            || piece.minZ + sizeZ - 1 > game.getMaxZ()) {
-            return "The wall would run off the map";
-        }
-        for (Building other : game.getBuildings()) {
-            if (other.overlaps(piece.minX, piece.minZ, sizeX, sizeZ, 0)) {
-                return "The wall would run into a " + other.type.displayName.toLowerCase();
-            }
-        }
-        for (Settlement settlement : game.getSettlements()) {
-            if (settlement.overlaps(piece.minX, piece.minZ, sizeX, sizeZ, 1)) {
-                return "The wall would run over a settlement";
-            }
-        }
-        for (GoldMine mine : game.getMines()) {
-            if (mine.overlaps(piece.minX, piece.minZ, sizeX, sizeZ, 1)) {
-                return "The wall would run into a gold mine";
-            }
-        }
-        if (MapFeatures.bridgeNear(game, piece.minX, piece.minZ, sizeX, sizeZ, 1)) {
-            return "The wall would block a bridge";
-        }
-        if (survey(world, piece.minX, piece.minZ, sizeX, sizeZ).water > 2) {
-            return "The wall would run through water";
-        }
-        return null;
-    }
-
-    /** The team's tower with its footprint at x, z, or within a block of it; null if none. */
-    private static Building towerAt(Game game, Team team, int x, int z) {
-        for (Building building : game.getBuildings(team)) {
-            if (building.type == BuildingType.TOWER && building.covers(x + 0.5, z + 0.5, 1)) {
-                return building;
-            }
-        }
-        return null;
-    }
-
-    /** What a wall of so many pieces costs: each piece, post or segment, what a wall does. */
-    public static Map<Resource, Long> wallCost(int pieces) {
-        Map<Resource, Long> cost = new LinkedHashMap<>();
-        for (Map.Entry<Resource, Long> entry : BuildingType.WALL.cost()
-            .entrySet()) {
-            cost.put(entry.getKey(), entry.getValue() * pieces);
-        }
-        return cost;
-    }
-
-    /** Lays out the building sites of a planned wall, in order along it; returns them. */
-    public List<Building> startWall(Game game, Team team, WallPlan plan) {
-        List<Building> sites = new ArrayList<>();
-        for (Plan piece : plan.pieces) {
-            sites.add(startSite(game, team, piece));
-        }
-        return sites;
-    }
-
-    // ---------------------------------------------------------------- bridges
-
-    /** A bridge laid out from one point to another: a plan for each of its pieces, or why it cannot go there. */
-    public static final class BridgePlan {
-
-        public final List<Plan> pieces;
-        public final String problem;
-
-        BridgePlan(List<Plan> pieces, String problem) {
-            this.pieces = pieces;
-            this.problem = problem;
-        }
-    }
-
-    /**
-     * Lays a bridge out from x1, z1 to x2, z2 (see {@link BridgeLine}). Its deck lies a block over the water, level
-     * with the banks, and in the ground on land. Pieces where the team already has bridge are left out, so a bridge can
-     * be carried on from where one ends. It may cross water or not, so it can as well run as a boardwalk over a marsh
-     * or a gully.
-     */
-    public BridgePlan planBridge(Game game, WorldServer world, Team team, int x1, int z1, int x2, int z2) {
-        List<Plan> plans = new ArrayList<>();
-        for (BridgeLine.Piece piece : BridgeLine.pieces(x1, z1, x2, z2)) {
-            boolean built = false;
-            for (Building building : game.getBuildings(team)) {
-                built |= building.type == BuildingType.BRIDGE
-                    && building.overlaps(piece.minX, piece.minZ, piece.sizeX, piece.sizeZ, 0);
-            }
-            if (built) {
-                continue;
-            }
-            String problem = bridgePieceProblem(game, piece);
-            if (problem != null) {
-                return new BridgePlan(plans, problem);
-            }
-            // The middle of the piece decides: a block over water, or in the ground's top block.
-            int x = (int) Math.floor(piece.centerX());
-            int z = (int) Math.floor(piece.centerZ());
-            int top = surfaceY(world, x, z);
-            boolean wet = world.getBlock(x, top, z)
-                .getMaterial()
-                .isLiquid();
-            int groundY = wet ? top + 1 : top;
-            if (groundY < 2 || groundY > 250) {
-                return new BridgePlan(plans, "The bridge would be too high or too low");
-            }
-            plans.add(
-                new Plan(
-                    BuildingType.BRIDGE,
-                    piece.minX,
-                    piece.minZ,
-                    piece.sizeX,
-                    piece.sizeZ,
-                    piece.rotation,
-                    groundY,
-                    null));
-        }
-        if (plans.isEmpty()) {
-            return new BridgePlan(plans, "There is bridge there already");
-        }
-        return new BridgePlan(plans, null);
-    }
-
-    /**
-     * The y of the topmost block at x, z that is ground or water, past air, plants and leaves. Unlike
-     * {@code getTopSolidOrLiquidBlock}, which in 1.7.10 looks through water to the bed under it, this stops at the
-     * water's surface.
-     */
-    private static int surfaceY(WorldServer world, int x, int z) {
-        int y = Math.min(255, world.getHeightValue(x, z));
-        for (; y > 0; y--) {
-            Material material = world.getBlock(x, y, z)
-                .getMaterial();
-            if (material != Material.air && material != Material.plants
-                && material != Material.vine
-                && material != Material.leaves
-                && material != Material.snow) {
-                break;
-            }
-        }
-        return y;
-    }
-
-    /** Why a piece of bridge cannot go where it is, or null. */
-    private static String bridgePieceProblem(Game game, BridgeLine.Piece piece) {
-        if (piece.minX < game.getMinX() || piece.minZ < game.getMinZ()
-            || piece.minX + piece.sizeX - 1 > game.getMaxX()
-            || piece.minZ + piece.sizeZ - 1 > game.getMaxZ()) {
-            return "The bridge would run off the map";
-        }
-        for (Building other : game.getBuildings()) {
-            if (other.overlaps(piece.minX, piece.minZ, piece.sizeX, piece.sizeZ, 0)) {
-                return "The bridge would run into a " + other.type.displayName.toLowerCase();
-            }
-        }
-        for (Settlement settlement : game.getSettlements()) {
-            if (settlement.overlaps(piece.minX, piece.minZ, piece.sizeX, piece.sizeZ, 0)) {
-                return "The bridge would run over a settlement";
-            }
-        }
-        for (GoldMine mine : game.getMines()) {
-            if (mine.overlaps(piece.minX, piece.minZ, piece.sizeX, piece.sizeZ, 0)) {
-                return "The bridge would run into a gold mine";
-            }
-        }
-        if (MapFeatures.bridgeNear(game, piece.minX, piece.minZ, piece.sizeX, piece.sizeZ, 0)) {
-            return "There is a bridge there already";
-        }
-        return null;
-    }
-
-    /** What a bridge so many blocks long costs: a piece's cost for each block. */
-    public static Map<Resource, Long> bridgeCost(int pieces) {
-        Map<Resource, Long> cost = new LinkedHashMap<>();
-        for (Map.Entry<Resource, Long> entry : BuildingType.BRIDGE.cost()
-            .entrySet()) {
-            cost.put(entry.getKey(), entry.getValue() * pieces);
-        }
-        return cost;
-    }
-
-    /** Lays out the building sites of a planned bridge, in order along it; returns them. */
-    public List<Building> startBridge(Game game, Team team, BridgePlan plan) {
-        List<Building> sites = new ArrayList<>();
-        for (Plan piece : plan.pieces) {
-            sites.add(startSite(game, team, piece));
-        }
-        return sites;
-    }
-
-    /** Why a building cannot be made a gate, or null. */
-    public static String gateProblem(Building building) {
-        if (building.type != BuildingType.WALL) {
-            return "Only a wall segment can be made a gate";
-        }
-        if (building.sizeX < WallLine.SIZE || building.sizeZ < WallLine.SIZE) {
-            return "A short wall segment is too small for a gate";
-        }
-        if (!building.isComplete()) {
-            return "It is not built yet";
-        }
-        return null;
-    }
-
-    /**
-     * Makes a finished wall segment a gate at once, as damaged as the wall was; returns the gate, which has a new
-     * id.
-     */
-    public Building makeGate(Game game, WorldServer world, Building wall) {
-        Team team = game.getTeam(wall.team);
-        double health = wall.getHealth() / (double) wall.getMaxHealth();
-        game.removeBuilding(wall);
-        Building gate = game.addBuilding(
-            BuildingType.GATE,
-            team,
-            wall.minX,
-            wall.minZ,
-            wall.sizeX,
-            wall.sizeZ,
-            wall.groundY,
-            wall.rotation,
-            true);
-        gate.setLevel(wallLevel(team));
-        gate.damage(gate.getMaxHealth() - Math.max(1, (int) Math.round(gate.getMaxHealth() * health)));
-        show(world, game, gate);
-        WarOfTheGods.LOG.info("Made {} of wall #{}", gate.describe(game), wall.id);
-        return gate;
-    }
-
-    /** Gates stand open while a unit or player of their team or an ally is near, and shut otherwise. */
-    private void gates(Game game, WorldServer world) {
-        for (Building gate : game.getBuildings()) {
-            if (gate.type != BuildingType.GATE || !gate.isComplete()) {
-                continue;
-            }
-            boolean open = friendNear(game, world, gate, GATE_REACH);
-            for (int x = gate.minX; x <= gate.getMaxX(); x++) {
-                for (int z = gate.minZ; z <= gate.getMaxZ(); z++) {
-                    for (int y = gate.groundY + 1; y <= gate.groundY + 3; y++) {
-                        if (world.getBlock(x, y, z) != Blocks.fence_gate) {
-                            continue;
-                        }
-                        int meta = world.getBlockMetadata(x, y, z);
-                        if (((meta & 4) != 0) != open) {
-                            world.setBlockMetadataWithNotify(x, y, z, open ? meta | 4 : meta & ~4, 2);
-                            world.playAuxSFXAtEntity(null, 1003, x, y, z, 0);
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    /**
-     * Animals that wander onto a town center, a building site or any other building are put back outside it, at the
-     * nearest edge, so herds graze round towns rather than in them.
-     */
-    private static void keepAnimalsOut(Game game, WorldServer world) {
-        for (Object object : world.loadedEntityList) {
-            if (!(object instanceof EntityAnimal)) {
-                continue;
-            }
-            EntityAnimal animal = (EntityAnimal) object;
-            Building building = game.getBuildingAt(animal.posX, animal.posZ);
-            if (building == null || building.type == BuildingType.BRIDGE) {
-                continue;
-            }
-            // Out over the nearest side, a block clear of it.
-            double toWest = animal.posX - building.minX;
-            double toEast = building.minX + building.sizeX - animal.posX;
-            double toNorth = animal.posZ - building.minZ;
-            double toSouth = building.minZ + building.sizeZ - animal.posZ;
-            double nearest = Math.min(Math.min(toWest, toEast), Math.min(toNorth, toSouth));
-            double x = animal.posX;
-            double z = animal.posZ;
-            if (nearest == toWest) {
-                x = building.minX - 1.5;
-            } else if (nearest == toEast) {
-                x = building.minX + building.sizeX + 1.5;
-            } else if (nearest == toNorth) {
-                z = building.minZ - 1.5;
-            } else {
-                z = building.minZ + building.sizeZ + 1.5;
-            }
-            int y = world.getTopSolidOrLiquidBlock((int) Math.floor(x), (int) Math.floor(z));
-            animal.getNavigator()
-                .clearPathEntity();
-            animal.setPositionAndUpdate(x, y, z);
-        }
-    }
-
-    /** Whether a unit or player of the building's team or an ally is within reach of its middle. */
-    private static boolean friendNear(Game game, WorldServer world, Building building, double reach) {
-        Team owner = game.getTeam(building.team);
-        if (owner == null) {
-            return false;
-        }
-        double cx = building.getCenterX();
-        double cz = building.getCenterZ();
-        for (EntityUnit unit : Units.get()
-            .getLoaded()) {
-            Team team = game.getTeam(unit.getTeamId());
-            if (team != null && !game.areEnemies(owner, team)
-                && (unit.posX - cx) * (unit.posX - cx) + (unit.posZ - cz) * (unit.posZ - cz) <= reach * reach) {
-                return true;
-            }
-        }
-        for (Object object : world.playerEntities) {
-            EntityPlayer player = (EntityPlayer) object;
-            Team team = game.getTeamOf(player.getUniqueID());
-            if (team != null && !game.areEnemies(owner, team)
-                && (player.posX - cx) * (player.posX - cx) + (player.posZ - cz) * (player.posZ - cz) <= reach * reach) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /** Only a gate's own team and its allies open it by hand. */
-    @SubscribeEvent
-    public void onInteract(PlayerInteractEvent event) {
-        if (event.action != PlayerInteractEvent.Action.RIGHT_CLICK_BLOCK || event.world.isRemote
-            || event.world.provider.dimensionId != GameWorld.dimensionId()
-            || event.world.getBlock(event.x, event.y, event.z) != Blocks.fence_gate) {
-            return;
-        }
-        Game game = GameManager.getGame();
-        Building gate = game == null ? null : game.getBuildingAt(event.x + 0.5, event.z + 0.5);
-        if (gate == null || gate.type != BuildingType.GATE) {
-            return;
-        }
-        Team owner = game.getTeam(gate.team);
-        Team team = game.getTeamOf(event.entityPlayer.getUniqueID());
-        if (owner != null && (team == null || game.areEnemies(owner, team))) {
-            event.setCanceled(true);
-        }
-    }
-
-    // ---------------------------------------------------------------- towers
-
-    /**
-     * Watch towers and town centers shoot arrows at the nearest enemy in range; knights' fortresses
-     * shoot a volley at the nearest few.
-     */
-    private void shoot(Game game, WorldServer world) {
-        for (Building building : game.getBuildings()) {
-            Team team = game.getTeam(building.team);
-            int range = building.isComplete() ? rangeOf(team, building) : 0;
-            if (range <= 0) {
-                shotTicks.remove(building.id);
-                continue;
-            }
-            int every = Config.towerShotTicks;
-            int elapsed = shotTicks.getOrDefault(building.id, 0) + INTERVAL;
-            if (elapsed < every) {
-                shotTicks.put(building.id, elapsed);
-                continue;
-            }
-            double y = building.groundY + shootHeight(building);
-            List<EntityLivingBase> targets = Units.get()
-                .findEnemiesNear(
-                    world,
-                    team,
-                    building.getCenterX(),
-                    y,
-                    building.getCenterZ(),
-                    range,
-                    building.type.arrowsPerVolley());
-            if (targets.isEmpty()) {
-                shotTicks.put(building.id, every);
-                continue;
-            }
-            shotTicks.put(building.id, 0);
-            // A fortress shoots its whole volley, sharing its arrows out over the enemies it sees.
-            for (int i = 0; i < building.type.arrowsPerVolley(); i++) {
-                EntityLivingBase target = targets.get(i % targets.size());
-                double[] from = shotFrom(building, target.posX, target.posZ);
-                EntityTeamArrow arrow = new EntityTeamArrow(world, from[0], y, from[1], team.getId());
-                arrow.aim(target, Config.towerDamage + (team.has(Upgrade.FLETCHING) ? 1 : 0));
-                world.spawnEntityInWorld(arrow);
-            }
-        }
-    }
-
-    /**
-     * Where a building's arrow at x, z sets off, as x, z: just outside the footprint, where the line from its center
-     * towards the target leaves it, so the arrow clears the building's own walls whichever side or corner the target
-     * is at. On the way from there the arrow stays clear of the footprint, so even an enemy right up against the walls
-     * is hit.
-     */
-    static double[] shotFrom(Building building, double x, double z) {
-        double dx = x - building.getCenterX();
-        double dz = z - building.getCenterZ();
-        double length = Math.sqrt(dx * dx + dz * dz);
-        if (length < 0.01) {
-            dx = 1;
-            dz = 0;
-            length = 1;
-        }
-        double ux = dx / length;
-        double uz = dz / length;
-        double outX = Math.abs(ux) < 1.0E-6 ? Double.MAX_VALUE : (building.sizeX / 2.0 + 0.6) / Math.abs(ux);
-        double outZ = Math.abs(uz) < 1.0E-6 ? Double.MAX_VALUE : (building.sizeZ / 2.0 + 0.6) / Math.abs(uz);
-        double out = Math.min(outX, outZ);
-        return new double[] { building.getCenterX() + ux * out, building.getCenterZ() + uz * out };
-    }
-
-    /**
-     * How far a building shoots, with its team's upgrades; 0 for one that does not shoot, such as a tower before its
-     * team has watch towers.
-     */
-    public static int rangeOf(Team team, Building building) {
-        int range = building.type.range(building.getLevel());
-        if (range <= 0 || team == null) {
-            return 0;
-        }
-        if (building.type == BuildingType.TOWER) {
-            if (!team.has(Upgrade.WATCH_TOWER)) {
-                return 0;
-            }
-            if (team.has(Upgrade.GUARD_TOWER)) {
-                range += Config.guardTowerRange;
-            }
-            if (team.getFaction() == Faction.ARMADYL && Heights.isHigh(GameWorld.getWorld(), building)) {
-                range += Config.highTowerRange;
-            }
-            if (team.has(Upgrade.KEEN_SIGHT)) {
-                range += 2;
-            }
-        }
-        return team.has(Upgrade.FLETCHING) ? range + 4 : range;
-    }
-
-    /**
-     * Four towers round a team's first town center, one off each corner, so between them they watch over the ground
-     * all round it. They only shoot once the team has watch towers.
-     */
-    public void raiseStartingTowers(Game game, WorldServer world, Team team) {
-        Building center = game.getTownHall(team);
-        if (center == null) {
-            return;
-        }
-        int raised = 0;
-        for (int corner = 0; corner < 4; corner++) {
-            int signX = corner % 2 == 0 ? -1 : 1;
-            int signZ = corner < 2 ? -1 : 1;
-            Plan plan = null;
-            // Off the corner, a little further out if the ground there will not do.
-            for (int step = 0; step < 6 && (plan == null || plan.problem != null); step++) {
-                double out = 14 + step * 2;
-                int x = (int) Math.round(center.getCenterX() + signX * (center.sizeX / 2.0 + out));
-                int z = (int) Math.round(center.getCenterZ() + signZ * (center.sizeZ / 2.0 + out));
-                plan = plan(game, world, BuildingType.TOWER, x, z, center.rotation, team.getFaction());
-            }
-            if (plan.problem != null) {
-                continue;
-            }
-            Building tower = game.addBuilding(
-                BuildingType.TOWER,
-                team,
-                plan.minX,
-                plan.minZ,
-                plan.sizeX,
-                plan.sizeZ,
-                plan.groundY,
-                plan.rotation,
-                false);
-            tower.setLevel(Math.min(BuildingType.TOWER.levels, game.getAge(team)));
-            raise(world, tower);
-            raised++;
-        }
-        WarOfTheGods.LOG.info("Raised {} towers round the town center of {}", raised, team.getName());
-    }
-
-    /** Blocks above the ground a building shoots from: a tower's deck, the town center's gate posts. */
-    private static int shootHeight(Building building) {
-        if (building.type == BuildingType.TOWER) {
-            return building.getLevel() >= 2 ? 14 : 11;
-        }
-        if (building.type.isFortress()) {
-            return FORTRESS_SHOOT_HEIGHT;
-        }
-        return 4;
-    }
-
     /** The nearest finished town hall or storehouse of the team, or null. */
     public static Building nearestStore(Game game, String team, double x, double z) {
         Building best = null;
@@ -1823,8 +843,8 @@ public final class Buildings {
             tearDown(world, game, building);
         }
         game.removeBuilding(building);
-        harvestTicks.remove(building.id);
-        shotTicks.remove(building.id);
+        harvests.forget(building);
+        towers.forget(building);
         WarOfTheGods.LOG.info("Destroyed {} ({})", building.describe(game), cause);
     }
 

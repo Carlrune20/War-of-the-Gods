@@ -18,6 +18,10 @@ import com.warofthegods.WarOfTheGods;
 import com.warofthegods.ai.AiPlayers.Site;
 import com.warofthegods.ai.AiPlayers.State;
 import com.warofthegods.building.Buildings;
+import com.warofthegods.building.Research;
+import com.warofthegods.building.Training;
+import com.warofthegods.building.Walls;
+import com.warofthegods.building.Worship;
 import com.warofthegods.game.Building;
 import com.warofthegods.game.BuildingType;
 import com.warofthegods.game.Faction;
@@ -158,7 +162,7 @@ final class AiEconomy {
         int wanted = WORKERS_WANTED[game.getAge(team)];
         UnitKind worker = team.getFaction() == Faction.BANDOS ? UnitKind.SLAVE : UnitKind.WORKER;
         if (workers + AiCounts.queued(game, team, worker) < wanted && hall.getQueue()
-            .size() < AiPlayers.QUEUE && Buildings.room(game, team) > 0 && team.spend(worker.cost())) {
+            .size() < AiPlayers.QUEUE && Training.room(game, team) > 0 && team.spend(worker.cost())) {
             hall.enqueue(worker, true);
         }
     }
@@ -174,7 +178,7 @@ final class AiEconomy {
         }
         boolean ready = age == 1 ? workers >= 10
             : workers >= 16 && fighters >= 4 && AiCounts.count(game, team, own(team, BuildingType.BARRACKS), true) > 0;
-        if (!ready || Buildings.levelUpProblem(game, hall) != null) {
+        if (!ready || Research.levelUpProblem(game, hall) != null) {
             return false;
         }
         if (!team.spend(hall.type.upgradeCost(hall.getLevel() + 1))) {
@@ -283,7 +287,7 @@ final class AiEconomy {
     /** The building it needs next, which it waits to afford; or null when it needs none now. */
     private static BuildingType neededBuilding(Game game, Team team, State state, int workers, boolean saving) {
         int age = game.getAge(team);
-        if (Buildings.room(game, team) <= 3 && game.getPopulationCap(team) < game.getUnitsPerTeam()) {
+        if (Training.room(game, team) <= 3 && game.getPopulationCap(team) < game.getUnitsPerTeam()) {
             return own(team, BuildingType.HOUSE);
         }
         if (saving) {
@@ -341,7 +345,7 @@ final class AiEconomy {
     /** Running only the economy: a house when short of room, its first storehouse, or farms for its food workers. */
     private static BuildingType neededEconomyBuilding(Game game, Team team, int workers) {
         int age = game.getAge(team);
-        if (Buildings.room(game, team) <= 3 && game.getPopulationCap(team) < game.getUnitsPerTeam()) {
+        if (Training.room(game, team) <= 3 && game.getPopulationCap(team) < game.getUnitsPerTeam()) {
             return own(team, BuildingType.HOUSE);
         }
         if (AiCounts.count(game, team, BuildingType.STOREHOUSE, false) == 0
@@ -451,7 +455,7 @@ final class AiEconomy {
     private static BuildingType spareBuilding(Game game, Team team, State state, int fighters) {
         int age = game.getAge(team);
         BuildingType house = own(team, BuildingType.HOUSE);
-        if (Buildings.room(game, team) <= 8 && fighters < AiPlayers.MAX_FIGHTERS
+        if (Training.room(game, team) <= 8 && fighters < AiPlayers.MAX_FIGHTERS
             && game.getPopulationCap(team) < game.getUnitsPerTeam()
             && affords(team, house.cost(), SPARE_MARGIN)) {
             return house;
@@ -699,9 +703,10 @@ final class AiEconomy {
             for (int offset : WALL_OFFSETS) {
                 int ox = (int) Math.round(nx * offset);
                 int oz = (int) Math.round(nz * offset);
-                Buildings.WallPlan plan = Buildings.get()
+                Walls.WallPlan plan = Buildings.get()
+                    .walls()
                     .planWall(game, world, team, from[0], from[1], to[0], to[1], ox, oz, true);
-                if (Buildings.WALL_THERE.equals(plan.problem)) {
+                if (Walls.WALL_THERE.equals(plan.problem)) {
                     state.wallBends[side] = new int[] { ox, oz };
                     return;
                 }
@@ -730,18 +735,20 @@ final class AiEconomy {
         int side, int ox, int oz, long margin) {
         int[] from = state.ring[side];
         int[] to = state.ring[(side + 1) % state.ring.length];
-        Buildings.WallPlan plan = Buildings.get()
+        Walls.WallPlan plan = Buildings.get()
+            .walls()
             .planWall(game, world, team, from[0], from[1], to[0], to[1], ox, oz, true);
         if (plan.problem != null) {
             return false;
         }
-        Map<Resource, Long> cost = Buildings.wallCost(plan.pieces.size());
+        Map<Resource, Long> cost = Walls.wallCost(plan.pieces.size());
         if (!affords(team, cost, margin)) {
             return false;
         }
         boolean fresh = state.wallBends[side] == null;
         team.spend(cost);
         List<Building> sites = Buildings.get()
+            .walls()
             .startWall(game, team, plan);
         List<Building> segments = new ArrayList<>();
         for (Building site : sites) {
@@ -811,8 +818,9 @@ final class AiEconomy {
             Building wall = game.getBuilding(state.gates.get(i));
             if (wall == null || wall.type != BuildingType.WALL) {
                 state.gates.remove(i);
-            } else if (Buildings.gateProblem(wall) == null) {
+            } else if (Walls.gateProblem(wall) == null) {
                 Buildings.get()
+                    .walls()
                     .makeGate(game, world, wall);
                 state.gates.remove(i);
             }
@@ -896,7 +904,7 @@ final class AiEconomy {
                 continue;
             }
             for (Building building : game.getBuildings(team)) {
-                if (building.type != upgrade.at || Buildings.researchProblem(game, building, upgrade) != null) {
+                if (building.type != upgrade.at || Research.researchProblem(game, building, upgrade) != null) {
                     continue;
                 }
                 if (!affords(team, upgrade.cost(), AiPlayers.RESEARCH_MARGIN) || !team.spend(upgrade.cost())) {
@@ -921,7 +929,7 @@ final class AiEconomy {
             return;
         }
         Map<Resource, Long> goal = new EnumMap<>(Resource.class);
-        if (game.getAge(team) < 3 && Buildings.levelUpProblem(game, hall) == null) {
+        if (game.getAge(team) < 3 && Research.levelUpProblem(game, hall) == null) {
             goal.putAll(hall.type.upgradeCost(hall.getLevel() + 1));
         }
         long gold = team.getResource(Resource.GOLD);
@@ -1345,7 +1353,7 @@ final class AiEconomy {
     }
 
     /** Priests at each chaos temple, as many as pray there for favor, and monks at a monastery. */
-    private static final int PRIESTS_WANTED = Buildings.PRIESTS_PER_TEMPLE;
+    private static final int PRIESTS_WANTED = Worship.PRIESTS_PER_TEMPLE;
     private static final int MONKS_WANTED = 4;
 
     /**
@@ -1361,7 +1369,7 @@ final class AiEconomy {
             if (kind == null || !building.isComplete()
                 || building.getQueue()
                     .size() >= AiPlayers.QUEUE
-                || Buildings.room(game, team) <= 0) {
+                || Training.room(game, team) <= 0) {
                 continue;
             }
             int wanted = kind == UnitKind.MONK ? MONKS_WANTED
