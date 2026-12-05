@@ -19,6 +19,7 @@ import org.lwjgl.opengl.GL11;
 
 import com.warofthegods.building.Schematic;
 import com.warofthegods.unit.EntityUnit;
+import com.warofthegods.unit.UnitFighting;
 
 /**
  * Draws a trebuchet from the three structures tools/structures/generate.py makes for it, block by block as the world
@@ -102,8 +103,8 @@ final class RenderTrebuchet {
     void render(EntityUnit unit, double x, double y, double z, float partialTicks) {
         float sinceThrow = sinceThrow(unit, partialTicks);
         float tilt = armTilt(sinceThrow);
-        boolean loaded = sinceThrow < EntityUnit.TREBUCHET_RELEASE
-            || sinceThrow >= EntityUnit.TREBUCHET_RELOAD - LOADED_BEFORE;
+        boolean loaded = sinceThrow < UnitFighting.TREBUCHET_RELEASE
+            || sinceThrow >= UnitFighting.TREBUCHET_RELOAD - LOADED_BEFORE;
         int brightness = unit.getBrightnessForRender(partialTicks);
         float yaw = facing(unit, partialTicks);
         double[] off = glide(unit, partialTicks);
@@ -248,7 +249,7 @@ final class RenderTrebuchet {
 
     /** The arm's tilt so many ticks after a throw began. */
     static float armTilt(float sinceThrow) {
-        if (sinceThrow < 0 || sinceThrow >= EntityUnit.TREBUCHET_RELOAD) {
+        if (sinceThrow < 0 || sinceThrow >= UnitFighting.TREBUCHET_RELOAD) {
             return COCKED;
         }
         if (sinceThrow < SWING) {
@@ -262,7 +263,7 @@ final class RenderTrebuchet {
             return THROWN + 12 * (float) Math.sin(Math.PI * t);
         }
         // Wound back down, slowly at first and last.
-        float windEnd = EntityUnit.TREBUCHET_RELOAD - LOADED_BEFORE;
+        float windEnd = UnitFighting.TREBUCHET_RELOAD - LOADED_BEFORE;
         float t = Math.min(1, (sinceThrow - SWING - ROCK) / (windEnd - SWING - ROCK));
         float eased = t * t * (3 - 2 * t);
         return THROWN + (COCKED - THROWN) * eased;
