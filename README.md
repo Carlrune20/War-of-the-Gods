@@ -6,6 +6,9 @@ Armies are commanded from a live web map or from inside Minecraft.
 > **Install on everyone.** The mod goes on the server and on every player's Forge 1.7.10 client. The server refuses
 > clients without it, because units are a mod entity that the client draws.
 
+The mod is in beta. Download the latest jar from [Releases](https://github.com/Carlrune20/War-of-the-Gods/releases).
+Versions follow `MAJOR.MINOR.PATCH-beta` until 1.0.0; see [Versions and releases](docs/developing.md#versions-and-releases).
+
 ## Quick start
 
 1. Install the mod on the server and on every player's client.
@@ -27,7 +30,7 @@ A game with no enemy teams is fine too. You can build and fight the wilderness m
 | [Web map and in-game view](docs/web-map-and-rts-view.md) | How to command your army from the browser or from inside the game |
 | [Shaders](docs/shaders.md) | The OptiFine shader pack with a look for each map, and how to use it |
 | [Hosting](docs/hosting.md) | The config file, web map settings, HTTPS, and Docker |
-| [Developing](docs/developing.md) | Building, tests, CI, generated assets, and editing models in Blockbench |
+| [Developing](docs/developing.md) | Building, tests, CI, versions and releases, generated assets, and editing models in Blockbench |
 
 ## Building
 
