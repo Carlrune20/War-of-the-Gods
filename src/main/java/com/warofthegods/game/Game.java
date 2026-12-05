@@ -497,6 +497,11 @@ public class Game {
         return building;
     }
 
+    /** The id the newest building was given; every building laid out later has a higher one. */
+    public int getLastBuildingId() {
+        return lastBuildingId;
+    }
+
     public void removeBuilding(Building building) {
         if (buildings.remove(building.id) != null) {
             changed();

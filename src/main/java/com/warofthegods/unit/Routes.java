@@ -1,17 +1,12 @@
 package com.warofthegods.unit;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.PriorityQueue;
 
-import net.minecraft.block.Block;
-import net.minecraft.block.material.Material;
-import net.minecraft.init.Blocks;
 import net.minecraft.world.World;
-import net.minecraft.world.WorldServer;
 
 import com.warofthegods.game.Building;
 import com.warofthegods.game.BuildingType;
@@ -61,8 +56,8 @@ public final class Routes {
     /** Set on a height for a block of enemy wall a unit may break through. */
     private static final int WALL_BIT = 0x20000;
 
-    private static final int BLOCKED = Integer.MIN_VALUE;
-    private static final int UNKNOWN = Integer.MIN_VALUE + 1;
+    private static final int BLOCKED = Ground.BLOCKED;
+    private static final int UNKNOWN = Ground.UNKNOWN;
     private static final int[][] STEPS = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { 1, -1 }, { -1, 1 },
         { -1, -1 } };
 
@@ -136,6 +131,76 @@ public final class Routes {
             }
         }
         return new Route(direct.waypoints, direct.breach);
+    }
+
+    /**
+     * Whether a building stands in the way of a unit of a team going from one point to another: not when the unit
+     * starts or ends on its footprint, as one sent into a farm may go in; not a gate of its own team or an ally, which
+     * lets it through its opening; never a bridge, which anyone walks over; and not one not yet shown in the world.
+     */
+    private static boolean isInWay(Game game, Team own, Building building, double fromX, double fromZ, double toX,
+        double toZ) {
+        if (building.type == BuildingType.BRIDGE || building.getShown() == null) {
+            return false;
+        }
+        Team owner = game.getTeam(building.team);
+        if (building.type == BuildingType.GATE && own != null && owner != null && !game.areEnemies(own, owner)) {
+            return false;
+        }
+        return !building.covers(fromX, fromZ, 0) && !building.covers(toX, toZ, 0);
+    }
+
+    /** Whether the building belongs to an enemy of the team; false for no team or a building of no team. */
+    private static boolean isEnemy(Game game, Team own, Building building) {
+        Team owner = game.getTeam(building.team);
+        return own != null && owner != null && game.areEnemies(own, owner);
+    }
+
+    /**
+     * Whether a building laid out after the one with id since stands across what is left of a route, from x, z on
+     * through its waypoints: walking on, the unit would come up against it, so it plans its way again instead.
+     */
+    public static boolean isCut(Game game, String team, double x, double z, List<double[]> waypoints, int since) {
+        if (waypoints.isEmpty() || game.getLastBuildingId() <= since) {
+            return false;
+        }
+        Team own = team == null ? null : game.getTeam(team);
+        double[] goal = waypoints.get(waypoints.size() - 1);
+        for (Building building : game.getBuildings()) {
+            if (building.id <= since || !isInWay(game, own, building, x, z, goal[0], goal[1])) {
+                continue;
+            }
+            double fromX = x;
+            double fromZ = z;
+            for (double[] point : waypoints) {
+                if (crosses(building, fromX, fromZ, point[0], point[1])) {
+                    return true;
+                }
+                fromX = point[0];
+                fromZ = point[1];
+            }
+        }
+        return false;
+    }
+
+    /** Whether the straight line between two points passes over the building's footprint, or a block either side. */
+    private static boolean crosses(Building building, double x0, double z0, double x1, double z1) {
+        if (!building.overlaps(
+            floor(Math.min(x0, x1)),
+            floor(Math.min(z0, z1)),
+            floor(Math.abs(x1 - x0)) + 1,
+            floor(Math.abs(z1 - z0)) + 1,
+            1)) {
+            return false;
+        }
+        int steps = (int) Math.ceil(Math.hypot(x1 - x0, z1 - z0) * 2);
+        for (int i = 0; i <= steps; i++) {
+            double t = steps == 0 ? 0 : i / (double) steps;
+            if (building.covers(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, 1)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** One way across water on a bridge: where it is stepped onto, where off, and how far it is between. */
@@ -298,30 +363,172 @@ public final class Routes {
         return (int) Math.floor(value);
     }
 
-    private static final class Node implements Comparable<Node> {
+    /**
+     * The working memory of searches, kept from one to the next so that a search does not ask for megabytes afresh:
+     * for each block a search has touched, the cheapest way found to it so far, the step that came to it, and whether
+     * a building stands on it; and the open list, a binary heap of blocks to look at by their estimated total cost.
+     * Blocks are kept in a hash table by their x, z, in slots marked with the search that last used them, so nothing
+     * needs clearing between searches and the memory stays the same size however big the map is.
+     */
+    private static final class Memory {
 
-        final int x;
-        final int z;
-        final double cost;
-        final double estimate;
+        /** Slots in the table: room for {@link #MAX_NODES} blocks looked at with all their neighbours. */
+        private static final int SLOTS = 1 << 19;
+        private static final int MASK = SLOTS - 1;
+        /** Most blocks a search may touch before the table is too full to work well. */
+        private static final int MOST_TOUCHED = SLOTS / 4 * 3;
 
-        Node(int x, int z, double cost, double estimate) {
-            this.x = x;
-            this.z = z;
-            this.cost = cost;
-            this.estimate = estimate;
+        private final long[] keys = new long[SLOTS];
+        private final int[] usedBy = new int[SLOTS];
+        final float[] cost = new float[SLOTS];
+        final byte[] cameBy = new byte[SLOTS];
+        final byte[] cover = new byte[SLOTS];
+        private int search;
+        private int touched;
+
+        private int[] heap = new int[4096];
+        private float[] heapTotal = new float[4096];
+        private float[] heapCost = new float[4096];
+        int heapSize;
+        /** The cost so far of the block {@link #poll} last took off the heap. */
+        float polledCost;
+
+        /** Starts a new search. */
+        void begin() {
+            if (++search == 0) {
+                Arrays.fill(usedBy, 0);
+                search = 1;
+            }
+            touched = 0;
+            heapSize = 0;
         }
 
-        @Override
-        public int compareTo(Node other) {
-            return Double.compare(cost + estimate, other.cost + other.estimate);
+        /** Whether the table is too full for the search to go on. */
+        boolean isFull() {
+            return touched >= MOST_TOUCHED;
+        }
+
+        static long key(int x, int z) {
+            return ((long) x << 32) | (z & 0xFFFFFFFFL);
+        }
+
+        static int x(long key) {
+            return (int) (key >> 32);
+        }
+
+        static int z(long key) {
+            return (int) key;
+        }
+
+        long keyAt(int slot) {
+            return keys[slot];
+        }
+
+        /** The slot of the block in this search, or -1 if this search has not touched it. */
+        int find(long key) {
+            int slot = hash(key);
+            while (usedBy[slot] == search) {
+                if (keys[slot] == key) {
+                    return slot;
+                }
+                slot = (slot + 1) & MASK;
+            }
+            return -1;
+        }
+
+        /** The slot of the block in this search, taking one for it, not reached and uncovered, if it has none. */
+        int touch(long key) {
+            int slot = hash(key);
+            while (usedBy[slot] == search) {
+                if (keys[slot] == key) {
+                    return slot;
+                }
+                slot = (slot + 1) & MASK;
+            }
+            usedBy[slot] = search;
+            keys[slot] = key;
+            cost[slot] = Float.POSITIVE_INFINITY;
+            cameBy[slot] = NO_STEP;
+            cover[slot] = 0;
+            touched++;
+            return slot;
+        }
+
+        private static int hash(long key) {
+            long h = key * 0x9E3779B97F4A7C15L;
+            return (int) (h >>> 40) & MASK;
+        }
+
+        void push(int slot, float total, float costSoFar) {
+            if (heapSize == heap.length) {
+                heap = Arrays.copyOf(heap, heapSize * 2);
+                heapTotal = Arrays.copyOf(heapTotal, heapSize * 2);
+                heapCost = Arrays.copyOf(heapCost, heapSize * 2);
+            }
+            int at = heapSize++;
+            while (at > 0) {
+                int parent = (at - 1) >> 1;
+                if (heapTotal[parent] <= total) {
+                    break;
+                }
+                move(parent, at);
+                at = parent;
+            }
+            heap[at] = slot;
+            heapTotal[at] = total;
+            heapCost[at] = costSoFar;
+        }
+
+        /** Takes the block with the lowest estimated total off the heap; its cost so far is left in polledCost. */
+        int poll() {
+            int top = heap[0];
+            polledCost = heapCost[0];
+            heapSize--;
+            int lastSlot = heap[heapSize];
+            float lastTotal = heapTotal[heapSize];
+            float lastCost = heapCost[heapSize];
+            int at = 0;
+            while (true) {
+                int child = at * 2 + 1;
+                if (child >= heapSize) {
+                    break;
+                }
+                if (child + 1 < heapSize && heapTotal[child + 1] < heapTotal[child]) {
+                    child++;
+                }
+                if (heapTotal[child] >= lastTotal) {
+                    break;
+                }
+                move(child, at);
+                at = child;
+            }
+            heap[at] = lastSlot;
+            heapTotal[at] = lastTotal;
+            heapCost[at] = lastCost;
+            return top;
+        }
+
+        private void move(int from, int to) {
+            heap[to] = heap[from];
+            heapTotal[to] = heapTotal[from];
+            heapCost[to] = heapCost[from];
         }
     }
 
+    private static final Memory MEMORY = new Memory();
+
+    /** No step came to the block: it is where the search started, or was not reached. */
+    private static final byte NO_STEP = -1;
+    /** On a block's cover: a building stands there that the unit cannot pass. */
+    private static final byte COVER_BUILDING = 1;
+    /** On a block's cover: an enemy wall stands there that the unit may break through. */
+    private static final byte COVER_WALL = 2;
+
     private static final class Search {
 
-        final World world;
         final Game game;
+        final Ground ground;
+        final Memory memory = MEMORY;
         final int startX;
         final int startZ;
         final int goalX;
@@ -330,16 +537,12 @@ public final class Routes {
         final int minZ;
         final int maxX;
         final int maxZ;
-        final Map<Long, Integer> heights = new HashMap<>();
-        final Map<Long, Long> cameFrom = new HashMap<>();
-        final Map<Long, Double> best = new HashMap<>();
-        final List<Building> buildings = new ArrayList<>();
         /** Enemy walls and gates the unit may break through, when it may. */
         final List<Building> walls = new ArrayList<>();
 
         Search(World world, Game game, String team, boolean breach, int startX, int startZ, int goalX, int goalZ) {
-            this.world = world;
             this.game = game;
+            this.ground = Ground.of(world);
             this.startX = startX;
             this.startZ = startZ;
             this.goalX = goalX;
@@ -348,80 +551,81 @@ public final class Routes {
             maxX = Math.min(game.getMaxX(), Math.max(startX, goalX) + MARGIN);
             minZ = Math.max(game.getMinZ(), Math.min(startZ, goalZ) - MARGIN);
             maxZ = Math.min(game.getMaxZ(), Math.max(startZ, goalZ) + MARGIN);
+            memory.begin();
             Team own = team == null ? null : game.getTeam(team);
             for (Building building : game.getBuildings()) {
-                // A unit sent onto a building's footprint, such as into a farm, may go in. A gate of its own team or
-                // an ally lets it through its opening, and anyone walks over a bridge.
-                if (building.type == BuildingType.BRIDGE) {
+                if (!building.overlaps(minX, minZ, maxX - minX + 1, maxZ - minZ + 1, 0)
+                    || !isInWay(game, own, building, startX + 0.5, startZ + 0.5, goalX + 0.5, goalZ + 0.5)) {
                     continue;
                 }
-                Team owner = game.getTeam(building.team);
-                if (building.type == BuildingType.GATE && own != null
-                    && owner != null
-                    && !game.areEnemies(own, owner)) {
-                    continue;
+                boolean breakable = breach && building.type.isWall() && isEnemy(game, own, building);
+                if (breakable) {
+                    walls.add(building);
                 }
-                // Only those within the searched area: every block looked at is checked against each of them.
-                if (!building.overlaps(minX, minZ, maxX - minX + 1, maxZ - minZ + 1, 0)) {
-                    continue;
-                }
-                if (building.getShown() != null && !building.covers(goalX + 0.5, goalZ + 0.5, 0)
-                    && !building.covers(startX + 0.5, startZ + 0.5, 0)) {
-                    boolean breakable = breach && building.type.isWall()
-                        && own != null
-                        && owner != null
-                        && game.areEnemies(own, owner);
-                    (breakable ? walls : buildings).add(building);
+                cover(building, breakable ? COVER_WALL : COVER_BUILDING);
+            }
+        }
+
+        /** Marks the blocks of the building's footprint inside the searched area; a building outranks a wall. */
+        void cover(Building building, byte what) {
+            int x0 = Math.max(minX, building.minX);
+            int x1 = Math.min(maxX, building.minX + building.sizeX - 1);
+            int z0 = Math.max(minZ, building.minZ);
+            int z1 = Math.min(maxZ, building.minZ + building.sizeZ - 1);
+            for (int z = z0; z <= z1; z++) {
+                for (int x = x0; x <= x1; x++) {
+                    int slot = memory.touch(Memory.key(x, z));
+                    if (memory.cover[slot] != COVER_BUILDING) {
+                        memory.cover[slot] = what;
+                    }
                 }
             }
         }
 
-        static long key(int x, int z) {
-            return ((long) x << 32) ^ (z & 0xFFFFFFFFL);
-        }
-
         Path run() {
-            PriorityQueue<Node> open = new PriorityQueue<>();
-            open.add(new Node(startX, startZ, 0, estimate(startX, startZ)));
-            best.put(key(startX, startZ), 0.0);
+            int start = memory.touch(Memory.key(startX, startZ));
+            memory.cost[start] = 0;
+            memory.push(start, (float) estimate(startX, startZ), 0);
             int visited = 0;
-            while (!open.isEmpty() && visited < MAX_NODES) {
-                Node node = open.poll();
-                long nodeKey = key(node.x, node.z);
-                if (node.cost > best.get(nodeKey)) {
+            while (memory.heapSize > 0 && visited < MAX_NODES && !memory.isFull()) {
+                int node = memory.poll();
+                float nodeCost = memory.polledCost;
+                if (nodeCost > memory.cost[node]) {
                     continue;
                 }
                 visited++;
-                if (node.x == goalX && node.z == goalZ) {
+                long nodeKey = memory.keyAt(node);
+                int nodeX = Memory.x(nodeKey);
+                int nodeZ = Memory.z(nodeKey);
+                if (nodeX == goalX && nodeZ == goalZ) {
                     Perf.addNodes(visited);
-                    return path(nodeKey);
+                    return path(node);
                 }
-                int height = height(node.x, node.z);
-                for (int[] step : STEPS) {
-                    int x = node.x + step[0];
-                    int z = node.z + step[1];
+                int height = height(nodeX, nodeZ);
+                for (byte step = 0; step < STEPS.length; step++) {
+                    int x = nodeX + STEPS[step][0];
+                    int z = nodeZ + STEPS[step][1];
                     if (x < minX || x > maxX || z < minZ || z > maxZ) {
                         continue;
                     }
-                    double cost = stepCost(height, node.x, node.z, x, z);
+                    double cost = stepCost(height, x, z);
                     if (cost < 0) {
                         continue;
                     }
-                    if (step[0] != 0 && step[1] != 0) {
+                    if (STEPS[step][0] != 0 && STEPS[step][1] != 0) {
                         // No cutting corners past something in the way.
-                        if (stepCost(height, node.x, node.z, node.x + step[0], node.z) < 0
-                            || stepCost(height, node.x, node.z, node.x, node.z + step[1]) < 0) {
+                        if (stepCost(height, nodeX + STEPS[step][0], nodeZ) < 0
+                            || stepCost(height, nodeX, nodeZ + STEPS[step][1]) < 0) {
                             continue;
                         }
                         cost *= 1.4142;
                     }
-                    long nextKey = key(x, z);
-                    double total = node.cost + cost;
-                    Double known = best.get(nextKey);
-                    if (known == null || total < known) {
-                        best.put(nextKey, total);
-                        cameFrom.put(nextKey, nodeKey);
-                        open.add(new Node(x, z, total, estimate(x, z)));
+                    int next = memory.touch(Memory.key(x, z));
+                    float total = (float) (nodeCost + cost);
+                    if (total < memory.cost[next]) {
+                        memory.cost[next] = total;
+                        memory.cameBy[next] = step;
+                        memory.push(next, (float) (total + estimate(x, z)), total);
                     }
                 }
             }
@@ -436,7 +640,7 @@ public final class Routes {
         }
 
         /** What one step from a block at the given height to x, z costs; negative when it cannot be taken. */
-        double stepCost(int fromHeight, int fromX, int fromZ, int x, int z) {
+        double stepCost(int fromHeight, int x, int z) {
             int height = height(x, z);
             if (height == BLOCKED) {
                 return -1;
@@ -451,8 +655,7 @@ public final class Routes {
             if ((fromHeight & WALL_BIT) != 0) {
                 return 1;
             }
-            int ground = height & 0xFFFF;
-            int climb = ground - (fromHeight & 0xFFFF);
+            int climb = (height & Ground.HEIGHT_MASK) - (fromHeight & Ground.HEIGHT_MASK);
             if (climb > 1) {
                 return -1;
             }
@@ -460,7 +663,7 @@ public final class Routes {
             if (climb < -3) {
                 return -1;
             }
-            boolean water = (height & 0x10000) != 0;
+            boolean water = (height & Ground.WATER_BIT) != 0;
             return water ? WATER_COST : climb != 0 ? 1.5 : 1;
         }
 
@@ -469,52 +672,21 @@ public final class Routes {
          * through; BLOCKED for a tree trunk, lava or a building, UNKNOWN where the chunk is not loaded.
          */
         int height(int x, int z) {
-            long k = key(x, z);
-            Integer known = heights.get(k);
-            if (known != null) {
-                return known;
-            }
-            int value = look(x, z);
-            heights.put(k, value);
-            return value;
-        }
-
-        int look(int x, int z) {
-            if (world instanceof WorldServer
-                && !((WorldServer) world).theChunkProviderServer.chunkExists(x >> 4, z >> 4)) {
+            int value = ground.at(x, z);
+            if (value == UNKNOWN) {
                 return UNKNOWN;
             }
-            for (Building building : buildings) {
-                if (building.covers(x + 0.5, z + 0.5, 0)) {
+            int slot = memory.find(Memory.key(x, z));
+            if (slot >= 0) {
+                byte cover = memory.cover[slot];
+                if (cover == COVER_BUILDING) {
                     return BLOCKED;
                 }
-            }
-            if (wallAt(x, z) != null) {
-                return WALL_BIT;
-            }
-            int y = world.getHeightValue(x, z) - 1;
-            while (y > 0) {
-                Block block = world.getBlock(x, y, z);
-                Material material = block.getMaterial();
-                if (material == Material.leaves || material == Material.air
-                    || material == Material.plants
-                    || material == Material.vine
-                    || material == Material.snow
-                    || !material.blocksMovement() && !material.isLiquid()) {
-                    y--;
-                    continue;
+                if (cover == COVER_WALL) {
+                    return WALL_BIT;
                 }
-                if (block == Blocks.fence_gate) {
-                    // The opening of a gate, which opens as the unit comes up to it.
-                    y--;
-                    continue;
-                }
-                if (Trees.isLog(block) || material == Material.lava || material == Material.cactus) {
-                    return BLOCKED;
-                }
-                return material.isLiquid() ? (y | 0x10000) : y;
             }
-            return BLOCKED;
+            return value;
         }
 
         /** The enemy wall to break through at x, z, or null. */
@@ -532,21 +704,34 @@ public final class Routes {
             return height != BLOCKED && height != UNKNOWN && (height & WALL_BIT) != 0;
         }
 
+        boolean isWater(int x, int z) {
+            int height = height(x, z);
+            return height != BLOCKED && height != UNKNOWN && (height & Ground.WATER_BIT) != 0;
+        }
+
         /**
          * The route back from the goal, thinned out to waypoints the unit can walk between in a straight line, with
          * how long it is and how much of it is water. A route through an enemy wall stops short of it.
          */
-        Path path(long goalKey) {
-            List<long[]> path = new ArrayList<>();
-            Long at = goalKey;
-            while (at != null) {
-                path.add(0, new long[] { at >> 32, (int) (long) at });
-                at = cameFrom.get(at);
+        Path path(int goal) {
+            List<int[]> path = new ArrayList<>();
+            int at = goal;
+            while (true) {
+                long key = memory.keyAt(at);
+                int x = Memory.x(key);
+                int z = Memory.z(key);
+                path.add(new int[] { x, z });
+                byte step = memory.cameBy[at];
+                if (step == NO_STEP) {
+                    break;
+                }
+                at = memory.find(Memory.key(x - STEPS[step][0], z - STEPS[step][1]));
             }
+            Collections.reverse(path);
             int breach = 0;
             for (int i = 0; i < path.size(); i++) {
-                int x = (int) path.get(i)[0];
-                int z = (int) path.get(i)[1];
+                int x = path.get(i)[0];
+                int z = path.get(i)[1];
                 if (isWall(x, z)) {
                     breach = wallAt(x, z).id;
                     path = new ArrayList<>(path.subList(0, Math.max(1, i)));
@@ -559,19 +744,14 @@ public final class Routes {
                 if (i > 0) {
                     length += distance(path.get(i - 1), path.get(i));
                 }
-                if (isWater((int) path.get(i)[0], (int) path.get(i)[1])) {
+                if (isWater(path.get(i)[0], path.get(i)[1])) {
                     water++;
                 }
             }
             return new Path(waypoints(path), length, water, breach);
         }
 
-        boolean isWater(int x, int z) {
-            int height = height(x, z);
-            return height != BLOCKED && height != UNKNOWN && (height & 0x10000) != 0;
-        }
-
-        List<double[]> waypoints(List<long[]> path) {
+        List<double[]> waypoints(List<int[]> path) {
             List<double[]> points = new ArrayList<>();
             int anchor = 0;
             while (anchor < path.size() - 1) {
@@ -589,7 +769,7 @@ public final class Routes {
             return points;
         }
 
-        static double distance(long[] a, long[] b) {
+        static double distance(int[] a, int[] b) {
             return Math.hypot(a[0] - b[0], a[1] - b[1]);
         }
 
@@ -597,20 +777,20 @@ public final class Routes {
          * Whether a unit can walk straight from a to b: every block on the line between can be stepped onto, and it
          * goes into no water unless a or b is in water, so a short cut never leaves dry land for a swim.
          */
-        boolean straight(long[] a, long[] b) {
-            boolean wet = isWater((int) a[0], (int) a[1]) || isWater((int) b[0], (int) b[1]);
+        boolean straight(int[] a, int[] b) {
+            boolean wet = isWater(a[0], a[1]) || isWater(b[0], b[1]);
             double dx = b[0] - a[0];
             double dz = b[1] - a[1];
             int steps = (int) Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) * 2);
-            int lastX = (int) a[0];
-            int lastZ = (int) a[1];
+            int lastX = a[0];
+            int lastZ = a[1];
             for (int i = 1; i <= steps; i++) {
                 int x = (int) Math.floor(a[0] + 0.5 + dx * i / steps);
                 int z = (int) Math.floor(a[1] + 0.5 + dz * i / steps);
                 if (x == lastX && z == lastZ) {
                     continue;
                 }
-                if (stepCost(height(lastX, lastZ), lastX, lastZ, x, z) < 0 || !wet && isWater(x, z) || isWall(x, z)) {
+                if (stepCost(height(lastX, lastZ), x, z) < 0 || !wet && isWater(x, z) || isWall(x, z)) {
                     return false;
                 }
                 lastX = x;

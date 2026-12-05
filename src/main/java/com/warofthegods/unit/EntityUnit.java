@@ -394,6 +394,8 @@ public class EntityUnit extends EntityCreature {
     private List<double[]> route;
     private double routeX = Double.NaN;
     private double routeZ = Double.NaN;
+    /** The newest building when the route was planned, by id: one laid out since across the route has it plan again. */
+    private int routeBuildingId;
     /** The enemy wall the route ends at, to break through, by building id; 0 for none. */
     private int breachId;
     /**
@@ -2767,6 +2769,13 @@ public class EntityUnit extends EntityCreature {
             breachId = 0;
             return new double[] { x, z };
         }
+        if (route != null && game != null && game.getLastBuildingId() > routeBuildingId) {
+            if (Routes.isCut(game, teamId, posX, posZ, route, routeBuildingId)) {
+                // Something went up across the way since it was planned.
+                route = null;
+            }
+            routeBuildingId = game.getLastBuildingId();
+        }
         if (route == null || Math.abs(routeX - x) > 3 || Math.abs(routeZ - z) > 3) {
             Routes.Route found = game == null ? null
                 : Routes.plan(worldObj, game, teamId, mayBreach(), posX, posZ, x, z);
@@ -2774,6 +2783,7 @@ public class EntityUnit extends EntityCreature {
             breachId = found == null ? 0 : found.breach;
             routeX = x;
             routeZ = z;
+            routeBuildingId = game == null ? 0 : game.getLastBuildingId();
             if (route == null) {
                 // No time to plan this tick, or no way found: straight at it, and plan again next time.
                 return new double[] { x, z };
