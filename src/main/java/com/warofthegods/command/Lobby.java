@@ -33,7 +33,8 @@ import com.warofthegods.world.GameWorld;
 
 /**
  * The new game lobby. An op opens it, which ends the running game; everyone online then sees it. Ops pick the map, its
- * size and seed, how many units a team may have, whether it is a deathmatch, how many teams there are, which god each team follows, whether the
+ * size and seed, how many units a team may have, whether it is a deathmatch, how many teams there are, which god each
+ * team follows, whether the
  * computer plays on it and which teams are allied. Teams
  * are numbered, and players pick their own; ops can move anyone. The game starts once every player
  * online has clicked ready. Players still on no team then go on the team with the fewest players, the computer
