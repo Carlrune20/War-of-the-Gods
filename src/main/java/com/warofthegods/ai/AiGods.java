@@ -10,6 +10,8 @@ import net.minecraft.world.WorldServer;
 import com.warofthegods.WarOfTheGods;
 import com.warofthegods.ai.AiPlayers.State;
 import com.warofthegods.building.Buildings;
+import com.warofthegods.building.Training;
+import com.warofthegods.building.Worship;
 import com.warofthegods.game.Building;
 import com.warofthegods.game.BuildingType;
 import com.warofthegods.game.Faction;
@@ -66,7 +68,7 @@ final class AiGods {
                 wizards.add(fighter);
             }
         }
-        while (state.summoners.size() < Buildings.SUMMONERS && !wizards.isEmpty()) {
+        while (state.summoners.size() < Worship.SUMMONERS && !wizards.isEmpty()) {
             state.summoners.add(wizards.remove(0));
         }
         if (state.summoners.isEmpty()) {
@@ -89,7 +91,7 @@ final class AiGods {
         List<EntityUnit> astray = new ArrayList<>();
         for (EntityUnit summoner : state.summoners) {
             if (summoner.getOrder() == EntityUnit.Order.IDLE
-                && circle.distanceTo(summoner.posX, summoner.posZ) > Buildings.CIRCLE_REACH) {
+                && circle.distanceTo(summoner.posX, summoner.posZ) > Worship.CIRCLE_REACH) {
                 astray.add(summoner);
             }
         }
@@ -104,8 +106,8 @@ final class AiGods {
         if (circle.isComplete() && circle.getQueue()
             .isEmpty()
             && demons < MAX_DEMONS
-            && state.summoners.size() >= Buildings.SUMMONERS
-            && Buildings.room(game, team) > 0
+            && state.summoners.size() >= Worship.SUMMONERS
+            && Training.room(game, team) > 0
             && affordsDemon(team)
             && team.spend(UnitKind.LESSER_DEMON.cost())) {
             circle.enqueue(UnitKind.LESSER_DEMON, true);

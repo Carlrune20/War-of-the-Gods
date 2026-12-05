@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicLong;
 
 import net.minecraft.server.MinecraftServer;
 
@@ -26,7 +27,7 @@ public final class Perf {
         SERVER_TICK("Whole server tick", 0),
         GAME_WORLD("Game world (blocks, entities, tracking)", 1),
         UNIT_AI("Unit AI", 2, true),
-        ROUTES("Long routes (Routes)", 3, true),
+        ROUTES("Long routes, handed to worker threads", 3, true),
         SHORT_PATHS("Short paths (vanilla pathfinder)", 3, true),
         TARGETS("Looking for enemies", 3, true),
         UNITS("Units bookkeeping", 1),
@@ -58,8 +59,11 @@ public final class Perf {
     private static final long[] calls = new long[SECTIONS.length];
     private static final long[] started = new long[SECTIONS.length];
     private static long ticks;
-    private static long nodes;
-    private static long refused;
+    /** Work done on the route search threads, which time it themselves. */
+    private static final AtomicLong workerNanos = new AtomicLong();
+    private static final AtomicLong workerSearches = new AtomicLong();
+    private static final AtomicLong nodes = new AtomicLong();
+    private static long turnedDown;
     private static long resetAt = System.nanoTime();
 
     private Perf() {}
@@ -75,22 +79,30 @@ public final class Perf {
         calls[section.ordinal()]++;
     }
 
-    /** Counts blocks a route search looked at. */
+    /** Counts blocks a route search looked at. Safe on any thread. */
     public static void addNodes(int count) {
-        nodes += count;
+        nodes.addAndGet(count);
     }
 
-    /** Counts a route search turned down as the tick's searches were used up. */
-    public static void addRefused() {
-        refused++;
+    /** Counts a route search turned down as too many were waiting. */
+    public static void addTurnedDown() {
+        turnedDown++;
+    }
+
+    /** Adds a route search done on a worker thread, and how long it took. Safe on any thread. */
+    public static void addWorker(long nanos) {
+        workerNanos.addAndGet(nanos);
+        workerSearches.incrementAndGet();
     }
 
     public static void reset() {
         Arrays.fill(nanos, 0);
         Arrays.fill(calls, 0);
         ticks = 0;
-        nodes = 0;
-        refused = 0;
+        workerNanos.set(0);
+        workerSearches.set(0);
+        nodes.set(0);
+        turnedDown = 0;
         resetAt = System.nanoTime();
     }
 
@@ -113,15 +125,18 @@ public final class Perf {
             if (section.countsCalls) {
                 line.append(String.format(Locale.ROOT, ", %.1f calls/tick", calls[i] / (double) perTick));
             }
-            if (section == Section.ROUTES) {
-                line.append(
-                    String.format(
-                        Locale.ROOT,
-                        ", %.0f blocks searched/tick, %.1f turned down/tick",
-                        nodes / (double) perTick,
-                        refused / (double) perTick));
-            }
             lines.add(line.toString());
+        }
+        if (workerSearches.get() > 0) {
+            lines.add(
+                String.format(
+                    Locale.ROOT,
+                    "Route searches on worker threads, beside the tick: %.2f ms of work per tick, %.2f searches/tick,"
+                        + " %.0f blocks searched/tick, %.2f turned down/tick",
+                    workerNanos.get() / 1.0E6 / perTick,
+                    workerSearches.get() / (double) perTick,
+                    nodes.get() / (double) perTick,
+                    turnedDown / (double) perTick));
         }
         MinecraftServer server = MinecraftServer.getServer();
         if (server != null) {
