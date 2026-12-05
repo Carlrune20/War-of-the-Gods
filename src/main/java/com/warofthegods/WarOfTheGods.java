@@ -15,6 +15,7 @@ import com.warofthegods.command.CommandRts;
 import com.warofthegods.command.Lobby;
 import com.warofthegods.command.TeamCommands;
 import com.warofthegods.game.Faction;
+import com.warofthegods.game.Perf;
 import com.warofthegods.game.PlayerEvents;
 import com.warofthegods.game.SafeMode;
 import com.warofthegods.game.WinConditions;
@@ -166,6 +167,9 @@ public class WarOfTheGods {
         FMLCommonHandler.instance()
             .bus()
             .register(new SafeMode());
+        FMLCommonHandler.instance()
+            .bus()
+            .register(new Perf.Ticks());
         FMLCommonHandler.instance()
             .bus()
             .register(new PlayerEvents());

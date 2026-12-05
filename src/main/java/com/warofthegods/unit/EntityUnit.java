@@ -38,6 +38,7 @@ import com.warofthegods.game.Faction;
 import com.warofthegods.game.Game;
 import com.warofthegods.game.GameManager;
 import com.warofthegods.game.GoldMine;
+import com.warofthegods.game.Perf;
 import com.warofthegods.game.Resource;
 import com.warofthegods.game.SafeMode;
 import com.warofthegods.game.Spell;
@@ -1621,6 +1622,12 @@ public class EntityUnit extends EntityCreature {
 
     @Override
     protected void updateAITick() {
+        long start = Perf.start();
+        tickAi();
+        Perf.end(Perf.Section.UNIT_AI, start);
+    }
+
+    private void tickAi() {
         super.updateAITick();
         if (attackCooldown > 0) {
             attackCooldown--;
@@ -2211,7 +2218,7 @@ public class EntityUnit extends EntityCreature {
         }
         if (--planTicks <= 0) {
             planTicks = 10 + rand.nextInt(5);
-            if (Math.sqrt(distanceSq) > LEG || !getNavigator().tryMoveToEntityLiving(animal, SPEED)) {
+            if (Math.sqrt(distanceSq) > LEG || !pathTo(animal)) {
                 walkToward(animal.posX, animal.posZ);
             }
         }
@@ -2609,7 +2616,7 @@ public class EntityUnit extends EntityCreature {
             if (Math.sqrt(distanceSq) > 3) {
                 triedToMove = true;
             }
-            if (Math.sqrt(distanceSq) > LEG || !getNavigator().tryMoveToEntityLiving(current, SPEED)) {
+            if (Math.sqrt(distanceSq) > LEG || !pathTo(current)) {
                 walkToward(current.posX, current.posZ);
             }
         }
@@ -2740,7 +2747,7 @@ public class EntityUnit extends EntityCreature {
                     wz = Math.max(game.getMinZ() + 0.5, Math.min(game.getMaxZ() + 0.5, wz));
                 }
                 int wy = worldObj.getTopSolidOrLiquidBlock(MathHelper.floor_double(wx), MathHelper.floor_double(wz));
-                if (getNavigator().tryMoveToXYZ(wx, wy, wz, SPEED)) {
+                if (pathTo(wx, wy, wz)) {
                     return;
                 }
             }
@@ -2985,6 +2992,22 @@ public class EntityUnit extends EntityCreature {
             && !feet.isLiquid()
             && !head.blocksMovement()
             && !head.isLiquid();
+    }
+
+    /** A short path to a spot by the vanilla pathfinder, timed for /rts perf; false when none was found. */
+    private boolean pathTo(double x, double y, double z) {
+        long start = Perf.start();
+        boolean found = getNavigator().tryMoveToXYZ(x, y, z, SPEED);
+        Perf.end(Perf.Section.SHORT_PATHS, start);
+        return found;
+    }
+
+    /** A short path to an entity by the vanilla pathfinder, timed for /rts perf; false when none was found. */
+    private boolean pathTo(Entity entity) {
+        long start = Perf.start();
+        boolean found = getNavigator().tryMoveToEntityLiving(entity, SPEED);
+        Perf.end(Perf.Section.SHORT_PATHS, start);
+        return found;
     }
 
     private double distanceTo(double x, double z) {

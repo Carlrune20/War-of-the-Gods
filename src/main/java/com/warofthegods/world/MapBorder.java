@@ -16,6 +16,7 @@ import net.minecraftforge.event.world.BlockEvent;
 
 import com.warofthegods.game.Game;
 import com.warofthegods.game.GameManager;
+import com.warofthegods.game.Perf;
 
 import cpw.mods.fml.common.eventhandler.Event;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -33,6 +34,12 @@ public class MapBorder {
 
     @SubscribeEvent
     public void onWorldTick(TickEvent.WorldTickEvent event) {
+        long start = Perf.start();
+        worldTick(event);
+        Perf.end(Perf.Section.BORDER, start);
+    }
+
+    private void worldTick(TickEvent.WorldTickEvent event) {
         if (event.phase != TickEvent.Phase.END || event.world.isRemote || !GameWorld.isGameWorld(event.world)) {
             return;
         }

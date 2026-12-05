@@ -16,6 +16,7 @@ import net.minecraft.world.WorldServer;
 import com.warofthegods.game.Building;
 import com.warofthegods.game.BuildingType;
 import com.warofthegods.game.Game;
+import com.warofthegods.game.Perf;
 import com.warofthegods.game.Team;
 import com.warofthegods.game.WallLine;
 import com.warofthegods.world.GameWorld;
@@ -112,8 +113,17 @@ public final class Routes {
             searches = 0;
         }
         if (++searches > SEARCHES_PER_TICK) {
+            Perf.addRefused();
             return null;
         }
+        long start = Perf.start();
+        Route route = search(world, game, team, breach, fromX, fromZ, toX, toZ);
+        Perf.end(Perf.Section.ROUTES, start);
+        return route;
+    }
+
+    private static Route search(World world, Game game, String team, boolean breach, double fromX, double fromZ,
+        double toX, double toZ) {
         Path direct = new Search(world, game, team, breach, floor(fromX), floor(fromZ), floor(toX), floor(toZ)).run();
         if (direct == null) {
             return null;
@@ -383,6 +393,7 @@ public final class Routes {
                 }
                 visited++;
                 if (node.x == goalX && node.z == goalZ) {
+                    Perf.addNodes(visited);
                     return path(nodeKey);
                 }
                 int height = height(node.x, node.z);
@@ -414,6 +425,7 @@ public final class Routes {
                     }
                 }
             }
+            Perf.addNodes(visited);
             return null;
         }
 

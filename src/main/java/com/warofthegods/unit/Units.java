@@ -35,6 +35,7 @@ import com.warofthegods.game.Faction;
 import com.warofthegods.game.Game;
 import com.warofthegods.game.GameManager;
 import com.warofthegods.game.GoldMine;
+import com.warofthegods.game.Perf;
 import com.warofthegods.game.Team;
 import com.warofthegods.game.UnitKind;
 import com.warofthegods.game.UnitRecord;
@@ -88,6 +89,12 @@ public final class Units {
 
     @SubscribeEvent
     public void onServerTick(TickEvent.ServerTickEvent event) {
+        long start = Perf.start();
+        tick(event);
+        Perf.end(Perf.Section.UNITS, start);
+    }
+
+    private void tick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || ++ticks % SCAN_INTERVAL != 0) {
             return;
         }
@@ -1254,6 +1261,13 @@ public final class Units {
      * up close only sets it off; and fliers up in the air by those that fight with swords, which cannot reach them.
      */
     EntityLivingBase findEnemyNear(EntityUnit unit, double range) {
+        long start = Perf.start();
+        EntityLivingBase found = nearestEnemy(unit, range);
+        Perf.end(Perf.Section.TARGETS, start);
+        return found;
+    }
+
+    private EntityLivingBase nearestEnemy(EntityUnit unit, double range) {
         EntityLivingBase best = null;
         double bestDistance = range * range;
         for (Object object : unit.worldObj
@@ -1283,6 +1297,13 @@ public final class Units {
      * computer's units go round walls, or through where they are in the way, rather than chip at every one they pass.
      */
     Building findEnemyBuildingNear(EntityUnit unit, double range, boolean walls) {
+        long start = Perf.start();
+        Building found = nearestEnemyBuilding(unit, range, walls);
+        Perf.end(Perf.Section.TARGETS, start);
+        return found;
+    }
+
+    private Building nearestEnemyBuilding(EntityUnit unit, double range, boolean walls) {
         Game game = GameManager.getGame();
         Team team = game == null ? null : game.getTeam(unit.getTeamId());
         if (team == null) {
