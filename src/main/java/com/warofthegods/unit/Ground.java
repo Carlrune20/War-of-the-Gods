@@ -1,8 +1,8 @@
 package com.warofthegods.unit;
 
-import java.util.Arrays;
-import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLongArray;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
@@ -13,6 +13,9 @@ import net.minecraft.world.IWorldAccess;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.chunk.Chunk;
+import net.minecraftforge.event.world.ChunkEvent;
+
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 
 /**
  * The ground as {@link Routes} sees it, one column at a time: the block a unit would stand on, whether it is water, or
@@ -22,10 +25,16 @@ import net.minecraft.world.chunk.Chunk;
  * felled is seen by the next search that passes there.
  *
  * <p>
+ * Searches run on worker threads, so the ground keeps its own list of the loaded chunks, kept up to date on the server
+ * thread as chunks load and unload, rather than asking the world, which only the server thread may. A column read on a
+ * worker is only remembered if it was not forgotten meanwhile: each column's value carries a count of the times it
+ * was forgotten, and is stored only if that count is still the one seen before reading.
+ *
+ * <p>
  * Buildings are not part of the ground: who may pass a building's footprint depends on the unit, so {@link Routes}
  * lays them over it for each search.
  */
-final class Ground implements IWorldAccess {
+public final class Ground implements IWorldAccess {
 
     /** Nothing can be stood on here: a tree trunk, lava, cactus, or no ground at all. */
     static final int BLOCKED = Integer.MIN_VALUE;
@@ -38,47 +47,50 @@ final class Ground implements IWorldAccess {
 
     /** Not read yet, or forgotten since a block in the column changed. */
     private static final int UNREAD = Integer.MIN_VALUE + 2;
+    private static final long LOW_HALF = 0xFFFFFFFFL;
 
-    private static Ground current;
+    private static volatile Ground current;
 
     private final World world;
-    private final Map<Long, Columns> chunks = new HashMap<>();
-    /** The chunk looked at last, as searches look at many columns of one chunk in a row. */
-    private Columns last;
+    private final Map<Long, Columns> chunks = new ConcurrentHashMap<>();
 
     private Ground(World world) {
         this.world = world;
     }
 
-    /** The ground of the world, remembered from earlier searches while it is the same world. */
-    static Ground of(World world) {
-        if (current == null || current.world != world) {
-            current = new Ground(world);
-            world.addWorldAccess(current);
+    /** The ground of the world, remembered from earlier searches while it is the same world. Server thread only. */
+    static Ground of(WorldServer world) {
+        Ground ground = current;
+        if (ground == null || ground.world != world) {
+            ground = new Ground(world);
+            for (Chunk chunk : world.theChunkProviderServer.loadedChunks) {
+                ground.loaded(chunk);
+            }
+            world.addWorldAccess(ground);
+            current = ground;
         }
-        // A chunk may have been unloaded and loaded again since the last search.
-        current.last = null;
-        return current;
+        return ground;
     }
 
-    /** The columns of one chunk as it was loaded; a chunk loaded again is a new Chunk, and read afresh. */
+    /**
+     * The columns of one loaded chunk. Each value holds, in its high half, how often the column was forgotten, and in
+     * its low half what was read of it, or UNREAD.
+     */
     private static final class Columns {
 
-        final int chunkX;
-        final int chunkZ;
         final Chunk chunk;
-        final int[] values = new int[256];
+        final AtomicLongArray values = new AtomicLongArray(256);
 
-        Columns(int chunkX, int chunkZ, Chunk chunk) {
-            this.chunkX = chunkX;
-            this.chunkZ = chunkZ;
+        Columns(Chunk chunk) {
             this.chunk = chunk;
-            Arrays.fill(values, UNREAD);
+            for (int i = 0; i < 256; i++) {
+                values.set(i, UNREAD & LOW_HALF);
+            }
         }
     }
 
     private static long key(int chunkX, int chunkZ) {
-        return ((long) chunkX << 32) ^ (chunkZ & 0xFFFFFFFFL);
+        return ((long) chunkX << 32) | (chunkZ & LOW_HALF);
     }
 
     private static int index(int x, int z) {
@@ -88,71 +100,49 @@ final class Ground implements IWorldAccess {
     /**
      * The block a unit stands on at x, z, with {@link #WATER_BIT} set for water; {@link #BLOCKED} where it cannot
      * stand,
-     * {@link #UNKNOWN} where the chunk is not loaded.
+     * {@link #UNKNOWN} where the chunk is not loaded. Safe on any thread.
      */
     int at(int x, int z) {
-        int chunkX = x >> 4;
-        int chunkZ = z >> 4;
-        Columns columns = last;
-        if (columns == null || columns.chunkX != chunkX || columns.chunkZ != chunkZ) {
-            if (!isLoaded(chunkX, chunkZ)) {
-                return UNKNOWN;
-            }
-            columns = columns(chunkX, chunkZ);
-            if (columns == null) {
-                // The world only tells of changes in chunks that have settled, so the others are read each time.
-                return read(world, x, z);
-            }
-            last = columns;
-        } else if (!isLoaded(chunkX, chunkZ)) {
+        Columns columns = chunks.get(key(x >> 4, z >> 4));
+        if (columns == null) {
             return UNKNOWN;
         }
+        // The world only tells of changes in chunks that have settled after loading (populated, lit and ticked
+        // once), so columns of the others are read each time.
+        if (!columns.chunk.func_150802_k()) {
+            return read(columns.chunk, x & 15, z & 15);
+        }
         int i = index(x, z);
-        int value = columns.values[i];
+        long seen = columns.values.get(i);
+        int value = (int) seen;
         if (value == UNREAD) {
-            value = read(world, x, z);
-            columns.values[i] = value;
+            value = read(columns.chunk, x & 15, z & 15);
+            columns.values.compareAndSet(i, seen, (seen & ~LOW_HALF) | (value & LOW_HALF));
         }
         return value;
     }
 
-    private boolean isLoaded(int chunkX, int chunkZ) {
-        return !(world instanceof WorldServer)
-            || ((WorldServer) world).theChunkProviderServer.chunkExists(chunkX, chunkZ);
-    }
-
-    /**
-     * The remembered columns of a loaded chunk, started afresh if the chunk was loaded again; null while the chunk has
-     * not settled after loading (populated, lit and ticked once), as until then the world tells of no block changes in
-     * it.
-     */
-    private Columns columns(int chunkX, int chunkZ) {
-        Chunk chunk = world.getChunkFromChunkCoords(chunkX, chunkZ);
-        if (!chunk.func_150802_k()) {
-            return null;
-        }
-        long key = key(chunkX, chunkZ);
-        Columns columns = chunks.get(key);
-        if (columns == null || columns.chunk != chunk) {
-            columns = new Columns(chunkX, chunkZ, chunk);
-            chunks.put(key, columns);
-        }
-        return columns;
-    }
-
-    /** Forgets the column at x, z, if it was read. */
+    /** Forgets the column at x, z, if its chunk is loaded. */
     private void forget(int x, int z) {
         Columns columns = chunks.get(key(x >> 4, z >> 4));
-        if (columns != null) {
-            columns.values[index(x, z)] = UNREAD;
+        if (columns == null) {
+            return;
+        }
+        int i = index(x, z);
+        while (true) {
+            long seen = columns.values.get(i);
+            long forgotten = (((seen >>> 32) + 1) << 32) | (UNREAD & LOW_HALF);
+            if (columns.values.compareAndSet(i, seen, forgotten)) {
+                return;
+            }
         }
     }
 
-    /** Walks down the column at x, z to the block a unit would stand on. */
-    static int read(World world, int x, int z) {
-        int y = world.getHeightValue(x, z) - 1;
+    /** Walks down the column at x, z within the chunk to the block a unit would stand on. */
+    private static int read(Chunk chunk, int x, int z) {
+        int y = chunk.getHeightValue(x, z) - 1;
         while (y > 0) {
-            Block block = world.getBlock(x, y, z);
+            Block block = chunk.getBlock(x, y, z);
             Material material = block.getMaterial();
             if (material == Material.leaves || material == Material.air
                 || material == Material.plants
@@ -175,6 +165,31 @@ final class Ground implements IWorldAccess {
         return BLOCKED;
     }
 
+    private void loaded(Chunk chunk) {
+        chunks.put(key(chunk.xPosition, chunk.zPosition), new Columns(chunk));
+    }
+
+    /** Keeps the list of loaded chunks of the ground being searched up to date. */
+    public static final class Events {
+
+        @SubscribeEvent
+        public void onChunkLoad(ChunkEvent.Load event) {
+            Ground ground = current;
+            if (ground != null && event.world == ground.world) {
+                ground.loaded(event.getChunk());
+            }
+        }
+
+        @SubscribeEvent
+        public void onChunkUnload(ChunkEvent.Unload event) {
+            Ground ground = current;
+            if (ground != null && event.world == ground.world) {
+                Chunk chunk = event.getChunk();
+                ground.chunks.remove(key(chunk.xPosition, chunk.zPosition));
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- told of changes by the world
 
     @Override
@@ -184,12 +199,6 @@ final class Ground implements IWorldAccess {
 
     @Override
     public void markBlockRangeForRenderUpdate(int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {
-        // Only ever a small area on a server; a big one is let go rather than walked.
-        if ((long) (maxX - minX + 1) * (maxZ - minZ + 1) > 4096) {
-            chunks.clear();
-            last = null;
-            return;
-        }
         for (int x = minX; x <= maxX; x++) {
             for (int z = minZ; z <= maxZ; z++) {
                 forget(x, z);
