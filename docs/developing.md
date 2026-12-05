@@ -86,7 +86,7 @@ first full release. Until then every version ends in `-beta`, starting at `0.9.0
 The version comes from git tags; nothing in the source needs editing. On a tagged commit the jar is
 `warofthegods-0.9.0-beta.jar` and the mod reports `0.9.0-beta`. Builds after the tag add the branch, the number of
 commits since the tag and the commit, such as `0.9.0-beta-main.4+1a2b3c4`, so a test jar is never mistaken for a
-release. The build refuses a tag that is not a version (`versionPattern` in `gradle.properties`).
+release.
 
 To make a release, tag the commit on `main` and push the tag:
 
@@ -97,7 +97,7 @@ git push origin 0.10.0-beta
 ```
 
 A tag can also be made on GitHub from Releases > Draft a new release, by typing a new tag there. Either way, pushing the
-tag runs `.github/workflows/release.yml`, which builds the mod at the tag and publishes a GitHub Release with the jar,
+tag runs `.github/workflows/release.yml`, which checks the tag is a version, builds the mod at the tag and publishes a GitHub Release with the jar,
 the shader pack and a changelog made from the pull requests merged since the previous tag. Releases with `-beta` are
 marked as pre-releases. Pull requests labelled `feature` or `enhancement`, or `bug` or `fix`, get their own headings in
 the changelog (`.github/release.yml`); the rest go under Changes.
