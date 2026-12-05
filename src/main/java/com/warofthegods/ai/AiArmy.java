@@ -35,16 +35,28 @@ final class AiArmy {
     /** Fighters away from home attack an enemy building this close, rather than walk up to it. */
     private static final double SIEGE_RANGE = 24;
 
-    /** Fighters the first attack takes; each attack after takes this many more. */
-    private static final int FIRST_WAVE = 6;
-    private static final int WAVE_GROWTH = 2;
+    /** Fighters the first attack takes; each attack after takes this many more, up to the most it waits for. */
+    private static final int FIRST_WAVE = 10;
+    private static final int WAVE_GROWTH = 3;
+    private static final int MAX_WAVE = 24;
 
-    /** Blocks a marching army walks toward its target between orders, and how near it gets before it charges. */
-    private static final double MARCH_LEG = 12;
+    /** How near its target a marching army gets before it charges. */
     private static final double CHARGE_RANGE = 28;
+    /** Blocks its target may move before a marching army is sent at where it is now. */
+    private static final double RETARGET = 8;
 
-    /** Formations its attacks march in, in turn; null runs at the target as a crowd. */
-    private static final Units.Formation[] WAVE_FORMATIONS = { Units.Formation.BOX, Units.Formation.LINE, null };
+    /** Formations its attacks march in, in turn. */
+    private static final Units.Formation[] WAVE_FORMATIONS = { Units.Formation.BOX, Units.Formation.LINE };
+
+    /** Blocks from the town center toward the enemy where its fighters at home gather, and the nearest it tries. */
+    private static final double RALLY_DISTANCE = 22;
+    private static final double MIN_RALLY_DISTANCE = 10;
+    /** Blocks from the gathering spot past which an idle fighter at home is sent there, and fewest ticks between. */
+    private static final double RALLY_RANGE = 12;
+    private static final int RALLY_TICKS = 20 * 10;
+
+    /** Fewest fighters out from home that go on by themselves; fewer march home to join the next attack. */
+    private static final int MIN_ARMY = 6;
 
     /** Centaurs it keeps at most. */
     private static final int MAX_CENTAURS = 6;
@@ -53,13 +65,13 @@ final class AiArmy {
     private static final double AWAY_REACH = 96;
 
     /** Blocks across the squares it groups its fighters out from home by, each group going its own way. */
-    private static final int AWAY_CELL = 48;
+    private static final int AWAY_CELL = 64;
 
     /** Enemies this close to where it was attacked away from home are attacking it. */
     private static final double OUTPOST_DANGER_RANGE = 24;
 
     /** Fighters it sends to where it was attacked away from home: some, and more for each enemy there. */
-    private static final int MIN_RESPONDERS = 3;
+    private static final int MIN_RESPONDERS = 5;
     private static final int RESPONDERS_PER_ENEMY = 2;
 
     /** Fewest ticks between sending fighters to the same part of the map, which is so many blocks across. */
@@ -70,7 +82,7 @@ final class AiArmy {
     private static final int HOME_GUARD = 3;
 
     /** Fighters it sends with the workers laying out a building far from home, and how long it waits to have them. */
-    private static final int ESCORT = 3;
+    private static final int ESCORT = 4;
     private static final int ESCORT_TICKS = 20 * 60;
 
     private AiArmy() {}
@@ -169,7 +181,8 @@ final class AiArmy {
         if (intruder != null) {
             state.march.clear();
             List<EntityUnit> defenders = new ArrayList<>(Units.isMob(intruder) ? home : fighters);
-            defenders.removeIf(unit -> unit.getOrder() == EntityUnit.Order.ATTACK || unit.isAttackMoving());
+            defenders.removeIf(
+                unit -> unit.getOrder() == EntityUnit.Order.ATTACK || unit.isAttackMoving() || unit.isMarching());
             if (!defenders.isEmpty()) {
                 Units.get()
                     .orderAttackMove(defenders, intruder.posX, intruder.posZ, Units.Formation.BOX);
@@ -183,18 +196,86 @@ final class AiArmy {
         answerAttacks(game, world, team, hall, home, away, state);
         raid(game, world, team, hall, fighters, home, state);
         escort(team, home, state);
-        if (home.size() >= FIRST_WAVE + WAVE_GROWTH * state.waves
+        if (home.size() >= Math.min(MAX_WAVE, FIRST_WAVE + WAVE_GROWTH * state.waves)
             && state.now - state.lastWave >= AiPlayers.WAVE_TICKS) {
             attack(game, team, state, x, z, home);
+            home.clear();
         }
-        advance(game, team, state, away);
+        double[] rally = rallySpot(game, team, hall);
+        advance(game, team, state, away, rally);
+        rally(state, home, rally);
     }
 
-    /** Whether the fighter stands idle and is not marching or scouting, so free for an order. */
+    /**
+     * Whether the fighter is free for an order: standing idle, or on its way to the gathering spot at home, and not
+     * marching, scouting or raiding.
+     */
     private static boolean free(EntityUnit unit, State state) {
-        return unit.getOrder() == EntityUnit.Order.IDLE && !state.march.contains(unit)
-            && !state.scouts.containsKey(unit)
-            && !state.raiders.contains(unit);
+        boolean idle = unit.getOrder() == EntityUnit.Order.IDLE
+            || unit.getOrder() == EntityUnit.Order.MOVE && state.rallying.contains(unit) && !unit.isMarching();
+        return idle && !state.march.contains(unit) && !state.scouts.containsKey(unit) && !state.raiders.contains(unit);
+    }
+
+    /**
+     * Where its fighters at home gather into an army: a way out from the town center toward the nearest enemy base, or
+     * the middle of the map, on open ground.
+     */
+    private static double[] rallySpot(Game game, Team team, Building hall) {
+        double x = hall.getCenterX();
+        double z = hall.getCenterZ();
+        double tx = game.getCenterX() + 0.5;
+        double tz = game.getCenterZ() + 0.5;
+        double best = Double.MAX_VALUE;
+        for (double[] base : AiScouting.enemyBases(game, team)) {
+            double d = AiCounts.distance(base[0], base[1], x, z);
+            if (d < best) {
+                best = d;
+                tx = base[0];
+                tz = base[1];
+            }
+        }
+        double dx = tx - x;
+        double dz = tz - z;
+        double length = Math.sqrt(dx * dx + dz * dz);
+        if (length < 1) {
+            return new double[] { x, z + RALLY_DISTANCE };
+        }
+        for (double distance = RALLY_DISTANCE; distance >= MIN_RALLY_DISTANCE; distance -= 4) {
+            double rx = x + dx / length * distance;
+            double rz = z + dz / length * distance;
+            boolean open = true;
+            for (Building building : game.getBuildings()) {
+                open &= !building.covers(rx, rz, 3);
+            }
+            if (open) {
+                return new double[] { rx, rz };
+            }
+        }
+        return new double[] { x + dx / length * RALLY_DISTANCE, z + dz / length * RALLY_DISTANCE };
+    }
+
+    /**
+     * Gathers the free fighters at home into a box at the gathering spot, so the next attack sets out as one army:
+     * all of them again whenever one stands idle away from it, now and then.
+     */
+    private static void rally(State state, List<EntityUnit> home, double[] rally) {
+        state.rallying.removeIf(unit -> !unit.isEntityAlive() || unit.getOrder() != EntityUnit.Order.MOVE);
+        if (home.isEmpty() || state.now - state.lastRally < RALLY_TICKS) {
+            return;
+        }
+        boolean straggler = false;
+        for (EntityUnit unit : home) {
+            straggler |= unit.getOrder() == EntityUnit.Order.IDLE
+                && AiCounts.distance(unit, rally[0], rally[1]) > RALLY_RANGE;
+        }
+        if (!straggler) {
+            return;
+        }
+        state.lastRally = state.now;
+        Units.get()
+            .orderMove(home, rally[0], rally[1], Units.Formation.BOX);
+        state.rallying.clear();
+        state.rallying.addAll(home);
     }
 
     /**
@@ -215,19 +296,14 @@ final class AiArmy {
         }
         double gx = target != null ? target.getCenterX() : spot[0];
         double gz = target != null ? target.getCenterZ() : spot[1];
-        Units.Formation formation = WAVE_FORMATIONS[state.waves % WAVE_FORMATIONS.length];
         state.assaulting = assault;
-        if (formation == null) {
-            Units.get()
-                .orderAttackMove(home, gx, gz, Units.Formation.BOX);
-        } else {
-            state.march.clear();
-            state.march.addAll(home);
-            state.marchFormation = formation;
-            state.marchAssault = assault;
-            state.marchSpot = target == null ? spot : null;
-            march(game, team, state);
-        }
+        state.march.clear();
+        state.march.addAll(home);
+        state.marchFormation = WAVE_FORMATIONS[state.waves % WAVE_FORMATIONS.length];
+        state.marchAssault = assault;
+        state.marchSpot = target == null ? spot : null;
+        state.marchGoal = null;
+        march(game, team, state);
         state.waves++;
         state.lastWave = state.now;
         if (target == null) {
@@ -248,11 +324,12 @@ final class AiArmy {
     }
 
     /**
-     * Groups the idle fighters out from home by where they stand, and sends each group at the enemy building it has
+     * Groups the idle fighters out from home by where they stand, and marches each group at the enemy building it has
      * seen nearest it within reach, not at an enemy's main base unless its last attack went there or the group is
-     * right by it; a group with none holds where it is.
+     * right by it; a group with none holds where it is. A group too small to go on by itself marches home to the
+     * gathering spot, to set out with the next attack rather than fight on in twos and threes.
      */
-    private static void advance(Game game, Team team, State state, List<EntityUnit> away) {
+    private static void advance(Game game, Team team, State state, List<EntityUnit> away, double[] rally) {
         Map<Long, List<EntityUnit>> groups = new HashMap<>();
         for (EntityUnit fighter : away) {
             long key = (long) Math.floor(fighter.posX / AWAY_CELL) << 32
@@ -271,15 +348,15 @@ final class AiArmy {
             if (target == null) {
                 target = pickTarget(game, team, state, cx, cz, true, CHARGE_RANGE);
             }
-            if (target == null) {
-                continue;
-            }
-            if (target.distanceTo(cx, cz) <= SIEGE_RANGE) {
+            if (target != null && target.distanceTo(cx, cz) <= SIEGE_RANGE) {
                 Units.get()
                     .orderAttackBuilding(group, target);
-            } else {
+            } else if (group.size() < MIN_ARMY) {
                 Units.get()
-                    .orderAttackMove(group, target.getCenterX(), target.getCenterZ(), Units.Formation.BOX);
+                    .orderMarch(group, rally[0], rally[1], Units.Formation.BOX, true);
+            } else if (target != null) {
+                Units.get()
+                    .orderMarch(group, target.getCenterX(), target.getCenterZ(), Units.Formation.BOX, true);
             }
         }
     }
@@ -316,12 +393,13 @@ final class AiArmy {
             free.sort(Comparator.comparingDouble(unit -> AiCounts.distance(unit, attack.x, attack.z)));
             List<EntityUnit> sent = new ArrayList<>(
                 free.subList(0, Math.min(free.size(), MIN_RESPONDERS + RESPONDERS_PER_ENEMY * enemies.size())));
-            if (sent.isEmpty()) {
+            // Too few to make a fight of it: the buildings there hold out by themselves until the army comes by.
+            if (sent.size() < MIN_RESPONDERS) {
                 continue;
             }
             EntityLivingBase enemy = enemies.get(0);
             Units.get()
-                .orderAttackMove(sent, enemy.posX, enemy.posZ, Units.Formation.BOX);
+                .orderMarch(sent, enemy.posX, enemy.posZ, Units.Formation.BOX, true);
             home.removeAll(sent);
             away.removeAll(sent);
             WarOfTheGods.LOG.info(
@@ -390,7 +468,12 @@ final class AiArmy {
         state.raidSpot = new double[] { target.getCenterX(), target.getCenterZ() };
         state.lastRaid = state.now;
         Units.get()
-            .orderAttackMove(new ArrayList<>(state.raiders), state.raidSpot[0], state.raidSpot[1], Units.Formation.BOX);
+            .orderMarch(
+                new ArrayList<>(state.raiders),
+                state.raidSpot[0],
+                state.raidSpot[1],
+                Units.Formation.BOX,
+                true);
         home.removeAll(state.raiders);
         WarOfTheGods.LOG
             .info("AI {} sent {} raiders at {}", team.getName(), state.raiders.size(), target.describe(game));
@@ -415,7 +498,7 @@ final class AiArmy {
         if (over == null && dx * dx + dz * dz > AiPlayers.RAID_RANGE * AiPlayers.RAID_RANGE) {
             if (idle) {
                 Units.get()
-                    .orderAttackMove(raiders, state.raidSpot[0], state.raidSpot[1], Units.Formation.BOX);
+                    .orderMarch(raiders, state.raidSpot[0], state.raidSpot[1], Units.Formation.BOX, true);
             }
             return;
         }
@@ -463,7 +546,7 @@ final class AiArmy {
         }
         List<EntityUnit> escort = new ArrayList<>(home.subList(0, ESCORT));
         Units.get()
-            .orderAttackMove(escort, state.escortTo[0], state.escortTo[1], Units.Formation.BOX);
+            .orderMarch(escort, state.escortTo[0], state.escortTo[1], Units.Formation.BOX, true);
         home.removeAll(escort);
         WarOfTheGods.LOG.info(
             "AI {} sent {} units to guard its outpost at {}, {}",
@@ -475,11 +558,13 @@ final class AiArmy {
     }
 
     /**
-     * Moves a marching army on in its formation: a short way toward its goal at each look, the enemy building nearest
-     * it or the spot on the front it holds, the formation facing the way it goes and fighting what it meets, so it
-     * keeps together as it walks; near enough, it charges and stops marching.
+     * Marches the army on in its formation at the enemy building nearest it or the spot on the front it holds: one
+     * route for the whole army, the fighters keeping their places around its leader and fighting what they meet. It
+     * is sent again when its target moves on, as when the building it went at falls, and when the march broke up
+     * short of it; near enough, it charges and stops marching.
      */
     private static void march(Game game, Team team, State state) {
+        state.march.removeIf(unit -> !unit.isEntityAlive());
         if (state.march.isEmpty()) {
             return;
         }
@@ -497,26 +582,33 @@ final class AiArmy {
         }
         double gx = target != null ? target.getCenterX() : state.marchSpot[0];
         double gz = target != null ? target.getCenterZ() : state.marchSpot[1];
-        double dx = gx - cx;
-        double dz = gz - cz;
-        double distance = Math.sqrt(dx * dx + dz * dz);
-        boolean near = target != null ? target.distanceTo(cx, cz) <= CHARGE_RANGE : distance <= CHARGE_RANGE;
-        if (near || distance <= MARCH_LEG) {
+        boolean near = target != null ? target.distanceTo(cx, cz) <= CHARGE_RANGE
+            : AiCounts.distance(gx, gz, cx, cz) <= CHARGE_RANGE;
+        if (near) {
             Units.get()
                 .orderAttackMove(new ArrayList<>(state.march), gx, gz, state.marchFormation);
             state.march.clear();
             state.marchSpot = null;
+            state.marchGoal = null;
+            return;
+        }
+        boolean moved = state.marchGoal == null
+            || AiCounts.distance(gx, gz, state.marchGoal[0], state.marchGoal[1]) > RETARGET;
+        boolean marching = false;
+        for (EntityUnit unit : state.march) {
+            marching |= unit.isMarching() || unit.getOrder() == EntityUnit.Order.ATTACK
+                || unit.getOrder() == EntityUnit.Order.ATTACK_BUILDING;
+        }
+        if (!moved && marching) {
             return;
         }
         // Those still fighting what they met catch up when they are done.
         List<EntityUnit> walking = new ArrayList<>(state.march);
-        walking.removeIf(unit -> unit.getOrder() == EntityUnit.Order.ATTACK);
+        walking.removeIf(
+            unit -> unit.getOrder() == EntityUnit.Order.ATTACK || unit.getOrder() == EntityUnit.Order.ATTACK_BUILDING);
         Units.get()
-            .orderAttackMove(
-                walking,
-                cx + dx / distance * MARCH_LEG,
-                cz + dz / distance * MARCH_LEG,
-                state.marchFormation);
+            .orderMarch(walking, gx, gz, state.marchFormation, true);
+        state.marchGoal = new double[] { gx, gz };
     }
 
     /** The enemy building it has seen nearest x, z, a town center if it knows of any; or null. */

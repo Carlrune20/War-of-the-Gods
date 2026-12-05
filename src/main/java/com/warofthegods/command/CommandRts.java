@@ -99,7 +99,7 @@ public class CommandRts extends CommandBase {
     private static final List<String> TEAM_SUBCOMMANDS = Arrays
         .asList("list", "create", "remove", "color", "faction", "join", "leave", "auto", "base");
     private static final List<String> UNIT_ACTIONS = Arrays
-        .asList("spawn", "move", "attackmove", "attack", "repair", "stop", "stance", "kill");
+        .asList("spawn", "move", "attackmove", "march", "attack", "repair", "stop", "stance", "kill");
     /** Units /rts units spawn makes at most at once. */
     private static final int MAX_SPAWN = 50;
     private static final List<String> RESOURCE_ACTIONS = Arrays.asList("give", "take", "set");
@@ -771,6 +771,29 @@ public class CommandRts extends CommandBase {
                         + " units of "
                         + team.getColoredName()
                         + " on an attack move to "
+                        + MathHelper.floor_double(x)
+                        + ","
+                        + MathHelper.floor_double(z));
+                break;
+            }
+            case "march": {
+                requireArgs(args, 4, "/rts units march <team> <x> <z> [box|line|wedge]");
+                Team team = requireTeam(game, args[1]);
+                double x = coordinate(sender, args[2], true);
+                double z = coordinate(sender, args[3], false);
+                Units.Formation formation = args.length > 4 ? Units.Formation.byId(args[4]) : Units.Formation.BOX;
+                if (formation == null) {
+                    throw new CommandException("Unknown formation '%s': box, line or wedge", args[4]);
+                }
+                List<EntityUnit> units = requireUnits(team);
+                Units.get()
+                    .orderMarch(units, x, z, formation, true);
+                send(
+                    sender,
+                    "Sent " + units.size()
+                        + " units of "
+                        + team.getColoredName()
+                        + " marching in formation to "
                         + MathHelper.floor_double(x)
                         + ","
                         + MathHelper.floor_double(z));
