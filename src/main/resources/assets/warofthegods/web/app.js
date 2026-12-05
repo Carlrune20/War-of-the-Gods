@@ -800,6 +800,8 @@
     let lighting = null;
     // How units line up where they are sent: box, line or wedge.
     let formation = "box";
+    // Whether units stand twice as far apart in their formation, sent along with every order that has one.
+    let spread = false;
     const FORMATIONS = [["box", "Box", "A square block"], ["line", "Line", "A wide line, two or three deep"],
         ["wedge", "Wedge", "A wedge pointing the way they go"]];
     const STANCES = [["aggressive", "Aggressive", "Look further for enemies and chase them far"],
@@ -1228,6 +1230,12 @@
             b.classList.toggle("on", formation === id);
             actions.append(b);
         }
+        const spreadButton = button("Spread", "Toggle: they stand twice as far apart in their box, line or wedge", () => {
+            spread = !spread;
+            renderUnitBar();
+        });
+        spreadButton.classList.toggle("on", spread);
+        actions.append(spreadButton);
         const move = button("Attack move (Space)", "Then click where to go: they fight any enemy they meet on the way",
             startAttackMove);
         move.classList.toggle("on", attackMoving);
@@ -1562,6 +1570,9 @@
     }
 
     function send(type, body) {
+        if (spread && body && body.formation) {
+            body.spread = true;
+        }
         return command(type, body).then((reply) => {
             // Done, but not all of it, such as when some workers found no room at a farm.
             if (reply && reply.notice) {

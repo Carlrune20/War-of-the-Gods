@@ -198,6 +198,8 @@ public final class RtsClient {
     };
     /** How units line up where they are sent: box, line or wedge. */
     public String formation = "box";
+    /** Whether units stand twice as far apart in their formation, sent along with every order that has one. */
+    public boolean spread;
     /** The building being placed, or null. */
     public Placing placing;
     /** The last order's marker: x, y, z, red, green, blue, and when it was given. */
@@ -263,6 +265,9 @@ public final class RtsClient {
         int id = nextCommandId++;
         body.addProperty("type", type);
         body.addProperty("id", id);
+        if (spread && body.has("formation")) {
+            body.addProperty("spread", true);
+        }
         if (onReply != null) {
             pending.put(id, onReply);
         } else {

@@ -26,6 +26,8 @@ Units sent somewhere line up there in the formation picked on the bar, facing th
 
 - **Box** (the default), **line** (wide) or **wedge**
 - warriors in front, archers behind them, and workers at the back
+- with **Spread** toggled on, twice as far apart, in any of the three: less bunched up, and
+  they cover more ground
 
 Units going far plan their whole way first, around lakes, cliffs, trees and buildings, and walk it a stretch at a time.
 A unit with a wall between it and where it is going plans its way too, however near: round the end of the wall, through

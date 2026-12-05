@@ -60,8 +60,9 @@ public final class Units {
     private static final int SCAN_INTERVAL = 10;
     /** Scans a unit's chunk may be loaded without the unit in it before the unit counts as gone. */
     private static final int MISSING_SCANS = 6;
-    /** Blocks between units standing in formation. */
+    /** Blocks between units standing in formation, and how many times that in a spread formation. */
     private static final double SPACING = 1.6;
+    private static final double SPREAD = 2;
     /** Most archers in one row when they line up to shoot. */
     private static final int ARCHERS_PER_ROW = 12;
 
@@ -407,7 +408,12 @@ public final class Units {
      * group does not cross over itself on the way.
      */
     public void orderMove(List<EntityUnit> units, double x, double z, Formation formation) {
-        inFormation(units, x, z, formation, false, (unit, slot) -> unit.orderMove(slot[0], slot[1]));
+        orderMove(units, x, z, formation, false);
+    }
+
+    /** As {@link #orderMove(List, double, double, Formation)}, with spread twice as far apart. */
+    public void orderMove(List<EntityUnit> units, double x, double z, Formation formation, boolean spread) {
+        inFormation(units, x, z, formation, spread, false, (unit, slot) -> unit.orderMove(slot[0], slot[1]));
     }
 
     /** Fewest units that march as a group; fewer just walk there each by itself. */
@@ -429,7 +435,7 @@ public final class Units {
             return;
         }
         Map<EntityUnit, double[]> places = new HashMap<>();
-        inFormation(units, x, z, formation, false, (unit, slot) -> {
+        inFormation(units, x, z, formation, false, false, (unit, slot) -> {
             unit.orderMove(slot[0], slot[1]);
             if (attack) {
                 unit.makeAttackMove();
@@ -475,15 +481,22 @@ public final class Units {
      * where they will be toward it.
      */
     public void queueMove(List<EntityUnit> units, double x, double z, Formation formation, boolean attack) {
-        inFormation(units, x, z, formation, true, (unit, slot) -> unit.queueMove(slot[0], slot[1], attack));
+        queueMove(units, x, z, formation, false, attack);
+    }
+
+    /** As {@link #queueMove(List, double, double, Formation, boolean)}, with spread twice as far apart. */
+    public void queueMove(List<EntityUnit> units, double x, double z, Formation formation, boolean spread,
+        boolean attack) {
+        inFormation(units, x, z, formation, spread, true, (unit, slot) -> unit.queueMove(slot[0], slot[1], attack));
     }
 
     /**
      * Shares out the slots of a formation at x, z among the units (see {@link #orderMove}), facing from where they
      * are, or from where their queued moves leave them with queued, and hands each its slot.
      */
-    private static void inFormation(List<EntityUnit> units, double x, double z, Formation formation, boolean queued,
-        BiConsumer<EntityUnit, double[]> go) {
+    private static void inFormation(List<EntityUnit> units, double x, double z, Formation formation, boolean spread,
+        boolean queued, BiConsumer<EntityUnit, double[]> go) {
+        double spacing = spread ? SPACING * SPREAD : SPACING;
         if (units.isEmpty()) {
             return;
         }
@@ -527,13 +540,13 @@ public final class Units {
             int offset = (slots.size() - row.size()) / 2;
             for (int i = 0; i < row.size(); i++) {
                 double[] slot = slots.get(offset + i);
-                double slotX = x + rx * slot[0] * SPACING + fx * slot[1] * SPACING;
-                double slotZ = z + rz * slot[0] * SPACING + fz * slot[1] * SPACING;
+                double slotX = x + rx * slot[0] * spacing + fx * slot[1] * spacing;
+                double slotZ = z + rz * slot[0] * spacing + fz * slot[1] * spacing;
                 if (game != null) {
                     slotX = Math.max(game.getMinX() + 0.5, Math.min(game.getMaxX() + 0.5, slotX));
                     slotZ = Math.max(game.getMinZ() + 0.5, Math.min(game.getMaxZ() + 0.5, slotZ));
                 }
-                go.accept(row.get(i), new double[] { slotX, slotZ, slot[0] * SPACING, slot[1] * SPACING, fx, fz });
+                go.accept(row.get(i), new double[] { slotX, slotZ, slot[0] * spacing, slot[1] * spacing, fx, fz });
             }
         }
     }
@@ -551,9 +564,15 @@ public final class Units {
      * the way the player goes.
      */
     public void orderFollow(List<EntityUnit> units, Entity leader, Formation formation) {
+        orderFollow(units, leader, formation, false);
+    }
+
+    /** As {@link #orderFollow(List, Entity, Formation)}, with spread twice as far apart. */
+    public void orderFollow(List<EntityUnit> units, Entity leader, Formation formation, boolean spread) {
         if (units.isEmpty()) {
             return;
         }
+        double spacing = spread ? SPACING * SPREAD : SPACING;
         double cx = 0;
         double cz = 0;
         for (EntityUnit unit : units) {
@@ -594,7 +613,7 @@ public final class Units {
             for (int i = 0; i < row.size(); i++) {
                 double[] slot = slots.get(offset + i);
                 row.get(i)
-                    .orderFollow(leader, slot[0] * SPACING, FOLLOW_GAP + (front - slot[1]) * SPACING);
+                    .orderFollow(leader, slot[0] * spacing, FOLLOW_GAP + (front - slot[1]) * spacing);
             }
         }
     }
@@ -1059,7 +1078,12 @@ public final class Units {
 
     /** Sends the units to x, z in formation, the warriors and archers fighting any enemy they meet on the way. */
     public void orderAttackMove(List<EntityUnit> units, double x, double z, Formation formation) {
-        orderMove(units, x, z, formation);
+        orderAttackMove(units, x, z, formation, false);
+    }
+
+    /** As {@link #orderAttackMove(List, double, double, Formation)}, with spread twice as far apart. */
+    public void orderAttackMove(List<EntityUnit> units, double x, double z, Formation formation, boolean spread) {
+        orderMove(units, x, z, formation, spread);
         for (EntityUnit unit : units) {
             unit.makeAttackMove();
         }

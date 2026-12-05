@@ -27,7 +27,8 @@ import com.warofthegods.world.GameWorld;
  * team's units:
  *
  * <pre>
- *   {type: "units.move", units: [id...], x, z, formation?}  walk there, in a box, line or wedge; with attack: true
+ *   {type: "units.move", units: [id...], x, z, formation?, spread?}  walk there, in a box, line or wedge, twice as
+ *       far apart with spread; with attack: true
  *                                                   warriors and archers fight any enemy they meet on the way;
  *                                                   with queue: true after the moves they are on, as waypoints
  *   {type: "units.stance", units: [id...], stance}  aggressive, defensive, hold or passive
@@ -130,6 +131,8 @@ public final class UnitCommands {
             request.body.get("formation")
                 .getAsString())
             : null;
+        // Spread out, twice as far apart, when the player has the spread formation on.
+        boolean spread = boolField(request.body, "spread");
         if (boolField(request.body, "queue")) {
             Units.get()
                 .queueMove(
@@ -137,13 +140,14 @@ public final class UnitCommands {
                     x,
                     z,
                     formation == null ? Units.Formation.BOX : formation,
+                    spread,
                     boolField(request.body, "attack"));
         } else if (boolField(request.body, "attack")) {
             Units.get()
-                .orderAttackMove(units, x, z, formation == null ? Units.Formation.BOX : formation);
+                .orderAttackMove(units, x, z, formation == null ? Units.Formation.BOX : formation, spread);
         } else {
             Units.get()
-                .orderMove(units, x, z, formation == null ? Units.Formation.BOX : formation);
+                .orderMove(units, x, z, formation == null ? Units.Formation.BOX : formation, spread);
         }
         ok(request, units.size());
     }
@@ -505,7 +509,11 @@ public final class UnitCommands {
                 .getAsString())
             : null;
         Units.get()
-            .orderFollow(units, leader, formation == null ? Units.Formation.BOX : formation);
+            .orderFollow(
+                units,
+                leader,
+                formation == null ? Units.Formation.BOX : formation,
+                boolField(request.body, "spread"));
         ok(request, units.size());
     }
 
