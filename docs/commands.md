@@ -47,6 +47,7 @@ Everyone can use `/rts`. Commands marked **(op)** need operator rights.
 | `/rts units spawn <team> [count] [warrior\|archer\|worker]` | (op) Spawn units for a team at its town center, for free, even with no room for them. |
 | `/rts units move <team> <x> <z> [box\|line\|wedge]` | (op) Send all of a team's units somewhere, in formation. |
 | `/rts units attackmove <team> <x> <z> [box\|line\|wedge]` | (op) Send a team's units somewhere, fighting any enemy they meet on the way. |
+| `/rts units march <team> <x> <z> [box\|line\|wedge]` | (op) March a team's units somewhere as one group in formation, as the computer marches its armies: one leader finds the way, the rest keep their places around it, and they fight what they meet. |
 | `/rts units attack <team> <enemy team>` | (op) Send a team's warriors and archers at all of another team's units, shared out by health as an attack box does. |
 | `/rts units repair <team> <building id>` | (op) Send a team's idle workers to repair one of its damaged buildings. |
 | `/rts units stance <team> <aggressive\|defensive\|hold\|passive>` | (op) Set how a team's units fight when not ordered to. |

@@ -134,6 +134,29 @@ final class RtsUnitCommands {
                         + MathHelper.floor_double(z));
                 break;
             }
+            case "march": {
+                requireArgs(args, 4, "/rts units march <team> <x> <z> [box|line|wedge]");
+                Team team = requireTeam(game, args[1]);
+                double x = coordinate(sender, args[2], true);
+                double z = coordinate(sender, args[3], false);
+                Units.Formation formation = args.length > 4 ? Units.Formation.byId(args[4]) : Units.Formation.BOX;
+                if (formation == null) {
+                    throw new CommandException("Unknown formation '%s': box, line or wedge", args[4]);
+                }
+                List<EntityUnit> units = requireUnits(team);
+                Units.get()
+                    .orderMarch(units, x, z, formation, true);
+                send(
+                    sender,
+                    "Sent " + units.size()
+                        + " units of "
+                        + team.getColoredName()
+                        + " marching in formation to "
+                        + MathHelper.floor_double(x)
+                        + ","
+                        + MathHelper.floor_double(z));
+                break;
+            }
             case "attack": {
                 requireArgs(args, 3, "/rts units attack <team> <enemy team>");
                 Team team = requireTeam(game, args[1]);

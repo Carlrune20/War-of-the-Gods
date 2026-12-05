@@ -334,6 +334,12 @@ public class EntityUnit extends EntityCreature {
     private UUID leaderId;
     private double followAcross;
     private double followBehind;
+    /** The march it is on in formation with others, or null; and its pace, a share of its own, while it leads one. */
+    private March march;
+    private double pace = 1;
+    /** While it keeps its place in a march: ticks since and its distance from its place at its last look. */
+    private int placeTicks;
+    private double placeDistance;
     /** Whether a worker is at the building site or workplace it was sent to, working. */
     private boolean working;
     /** What a worker carries, by resource ordinal. */
@@ -1296,6 +1302,30 @@ public class EntityUnit extends EntityCreature {
         attackMove = false;
         moveQueue.clear();
         breakingId = 0;
+        march = null;
+        pace = 1;
+    }
+
+    /** The march it is on in formation with others, or null. */
+    March getMarch() {
+        return march;
+    }
+
+    /** Puts it on a march, after it was ordered to its place at the march's goal. */
+    void setMarch(March march) {
+        this.march = march;
+        placeTicks = 0;
+        placeDistance = Double.MAX_VALUE;
+    }
+
+    /** How fast it walks while it leads a march, as a share of its own pace. */
+    void setMarchPace(double pace) {
+        this.pace = pace;
+    }
+
+    /** Whether it is on a march in formation with others, keeping its place or leading. */
+    public boolean isMarching() {
+        return march != null;
     }
 
     /**
@@ -1775,6 +1805,9 @@ public class EntityUnit extends EntityCreature {
     private void tickMove() {
         if (distanceTo(goalX, goalZ) < ARRIVED) {
             getNavigator().clearPathEntity();
+            if (march != null && march.isLeader(this)) {
+                march.finish();
+            }
             if (nextMove()) {
                 return;
             }
@@ -1785,12 +1818,83 @@ public class EntityUnit extends EntityCreature {
         if (attackMove && kind.fights() && attackOnTheWay()) {
             return;
         }
+        if (march != null && march.leader() == null) {
+            // The march is over: on to its place at the goal by itself.
+            march = null;
+            pace = 1;
+            planTicks = 0;
+        }
+        if (march != null && !march.isLeader(this)) {
+            keepPlace();
+            return;
+        }
+        if (march != null && march.leaderWaits()) {
+            // Those behind catch up.
+            getNavigator().clearPathEntity();
+            progressTicks = 0;
+            return;
+        }
         if (getNavigator().noPath() && --planTicks <= 0) {
             planTicks = SafeMode.stretch(20);
             walkToward(goalX, goalZ);
         }
         if (!madeProgress() && !nextMove()) {
             guardHere();
+        }
+    }
+
+    /** Blocks from its place in a march within which it steers straight there, without the pathfinder. */
+    private static final double STEER_RANGE = 5;
+
+    /**
+     * Keeps its place in the formation of the march it is on as the leader goes: close by, it steers straight there,
+     * else, or when steering got it nowhere, it finds a short path there. Too far behind, it leaves the march and
+     * walks to its place at the goal by itself.
+     */
+    private void keepPlace() {
+        double[] place = march.placeOf(this);
+        double distance = place == null ? Double.MAX_VALUE : distanceTo(place[0], place[1]);
+        if (distance > March.LOST) {
+            march.leave(this);
+            march = null;
+            planTicks = 0;
+            return;
+        }
+        progressTicks = 0;
+        if (distance < 0.8) {
+            getNavigator().clearPathEntity();
+            placeTicks = 0;
+            return;
+        }
+        // Every two seconds, whether steering straight there got it any closer; if not, it takes a path a while.
+        if (++placeTicks >= 40) {
+            placeTicks = 0;
+            if (distance > placeDistance - 1 && distance > ARRIVED) {
+                stalls++;
+                planTicks = 0;
+            } else {
+                stalls = 0;
+            }
+            placeDistance = distance;
+        }
+        if (distance < STEER_RANGE && stalls == 0 && !kind.flies()) {
+            getNavigator().clearPathEntity();
+            int ground = worldObj
+                .getTopSolidOrLiquidBlock(MathHelper.floor_double(place[0]), MathHelper.floor_double(place[1]));
+            getMoveHelper().setMoveTo(place[0], ground, place[1], SPEED);
+            return;
+        }
+        if (stalls >= MAX_STALLS) {
+            march.leave(this);
+            march = null;
+            stalls = 0;
+            planTicks = 0;
+            return;
+        }
+        // The place moves with the leader, so the way there is found again often.
+        if (--planTicks <= 0 || getNavigator().noPath()) {
+            planTicks = SafeMode.stretch(10);
+            walkToward(place[0], place[1]);
         }
     }
 
@@ -3028,7 +3132,7 @@ public class EntityUnit extends EntityCreature {
     /** A short path to a spot by the vanilla pathfinder, timed for /rts perf; false when none was found. */
     private boolean pathTo(double x, double y, double z) {
         long start = Perf.start();
-        boolean found = getNavigator().tryMoveToXYZ(x, y, z, SPEED);
+        boolean found = getNavigator().tryMoveToXYZ(x, y, z, SPEED * pace);
         Perf.end(Perf.Section.SHORT_PATHS, start);
         return found;
     }

@@ -64,7 +64,7 @@ public class CommandRts extends CommandBase {
     private static final List<String> TEAM_SUBCOMMANDS = Arrays
         .asList("list", "create", "remove", "color", "faction", "join", "leave", "auto", "base");
     static final List<String> UNIT_ACTIONS = Arrays
-        .asList("spawn", "move", "attackmove", "attack", "repair", "stop", "stance", "kill");
+        .asList("spawn", "move", "attackmove", "march", "attack", "repair", "stop", "stance", "kill");
     static final List<String> RESOURCE_ACTIONS = Arrays.asList("give", "take", "set");
 
     @Override

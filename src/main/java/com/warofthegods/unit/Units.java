@@ -410,6 +410,65 @@ public final class Units {
         inFormation(units, x, z, formation, false, (unit, slot) -> unit.orderMove(slot[0], slot[1]));
     }
 
+    /** Fewest units that march as a group; fewer just walk there each by itself. */
+    private static final int MARCH_SIZE = 3;
+
+    /**
+     * Marches the units to x, z in formation, fighting what they meet on the way with attack. Each has its place at
+     * x, z as {@link #orderMove} gives it, but only the leader, the one at the middle of the formation, finds the way
+     * there: the others keep their places around it as it goes, and it keeps to the slowest one's pace. Fewer than
+     * {@link #MARCH_SIZE} just walk there.
+     */
+    public void orderMarch(List<EntityUnit> units, double x, double z, Formation formation, boolean attack) {
+        if (units.size() < MARCH_SIZE) {
+            if (attack) {
+                orderAttackMove(units, x, z, formation);
+            } else {
+                orderMove(units, x, z, formation);
+            }
+            return;
+        }
+        Map<EntityUnit, double[]> places = new HashMap<>();
+        inFormation(units, x, z, formation, false, (unit, slot) -> {
+            unit.orderMove(slot[0], slot[1]);
+            if (attack) {
+                unit.makeAttackMove();
+            }
+            places.put(unit, slot);
+        });
+        double slowest = Double.MAX_VALUE;
+        EntityUnit leader = null;
+        double best = Double.MAX_VALUE;
+        double[] facing = null;
+        for (Map.Entry<EntityUnit, double[]> entry : places.entrySet()) {
+            EntityUnit unit = entry.getKey();
+            double[] slot = entry.getValue();
+            facing = slot;
+            slowest = Math.min(
+                slowest,
+                unit.getKind()
+                    .speedFactor());
+            // The middle of the formation leads; a flier only when all of them fly.
+            double score = slot[2] * slot[2] + slot[3] * slot[3]
+                + (unit.getKind()
+                    .flies() ? 1e9 : 0);
+            if (score < best) {
+                best = score;
+                leader = unit;
+            }
+        }
+        if (leader == null) {
+            return;
+        }
+        March march = new March(facing[4], facing[5], slowest);
+        for (Map.Entry<EntityUnit, double[]> entry : places.entrySet()) {
+            march.add(entry.getKey(), entry.getValue()[2], entry.getValue()[3]);
+            entry.getKey()
+                .setMarch(march);
+        }
+        march.lead(leader);
+    }
+
     /**
      * Has the units walk to x, z in formation once done with the moves they are on and those queued before, as a
      * shift-click does, fighting on the way with attack; units doing anything else go now. The formation faces from
@@ -474,7 +533,7 @@ public final class Units {
                     slotX = Math.max(game.getMinX() + 0.5, Math.min(game.getMaxX() + 0.5, slotX));
                     slotZ = Math.max(game.getMinZ() + 0.5, Math.min(game.getMaxZ() + 0.5, slotZ));
                 }
-                go.accept(row.get(i), new double[] { slotX, slotZ });
+                go.accept(row.get(i), new double[] { slotX, slotZ, slot[0] * SPACING, slot[1] * SPACING, fx, fz });
             }
         }
     }

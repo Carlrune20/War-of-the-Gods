@@ -698,49 +698,57 @@ expect boot-7-forinthry-reload.log "Map: 256x256 from -128,-128 to 127,127, Fori
 echo "ok: the Forinthry game came back from the save"
 
 # Boot 8: a load test. Two armies of a hundred march at each other's bases across a 512 map and fight; /rts perf then
-# shows where the tick time went. It fails only on errors; the numbers are for reading in the log.
-WEB_LOG=boot-8-load.log
-rm -f run/web-input
-mkfifo run/web-input
-echo "=== Booting server: boot-8-load"
-timeout "$TIMEOUT" ./gradlew runServer < run/web-input > "$WEB_LOG" 2>&1 &
-server_pid=$!
-exec 3> run/web-input
-wait_for_log "Done (" "$TIMEOUT"
-echo "rts quickgame 2 512 9001" >&3
-wait_for_log "has started on a 512x512 map with 2 teams" 120
-for team in red blue; do
-    for kind in soldier soldier archer archer; do
-        echo "rts units spawn $team 25 $kind" >&3
+# shows where the tick time went. It runs twice: once with every unit finding its own way there on an attack move,
+# and once marching as one group in formation, where only the leader finds the way and the rest keep their places.
+# It fails only on errors; the numbers are for reading in the log.
+load_test() {
+    local name="$1" order="$2" sent="$3"
+    WEB_LOG="$name.log"
+    rm -f run/web-input
+    mkfifo run/web-input
+    echo "=== Booting server: $name"
+    timeout "$TIMEOUT" ./gradlew runServer < run/web-input > "$WEB_LOG" 2>&1 &
+    server_pid=$!
+    exec 3> run/web-input
+    wait_for_log "Done (" "$TIMEOUT"
+    echo "rts quickgame 2 512 9001" >&3
+    wait_for_log "has started on a 512x512 map with 2 teams" 120
+    for team in red blue; do
+        for kind in soldier soldier archer archer; do
+            echo "rts units spawn $team 25 $kind" >&3
+        done
     done
-done
-wait_for_log "Spawned 25 units for Blue" 60
-sleep 2
-red_at=$(grep -oE "Spawned [0-9]+ units for Red at -?[0-9]+,-?[0-9]+" "$WEB_LOG" | head -1 | grep -oE -- "-?[0-9]+,-?[0-9]+$")
-blue_at=$(grep -oE "Spawned [0-9]+ units for Blue at -?[0-9]+,-?[0-9]+" "$WEB_LOG" | head -1 | grep -oE -- "-?[0-9]+,-?[0-9]+$")
-[ -n "$red_at" ] && [ -n "$blue_at" ] || web_fail "boot-8-load: no spawn points for the armies"
-echo "rts units attackmove red ${blue_at%,*} ${blue_at#*,}" >&3
-echo "rts units attackmove blue ${red_at%,*} ${red_at#*,}" >&3
-wait_for_log "on an attack move to" 30
-sleep 10
-echo "rts perf reset" >&3
-sleep 60
-echo "rts perf" >&3
-wait_for_log "Vanilla's mean tick time" 30
-sleep 1
-echo "rts memory" >&3
-sleep 2
-stop_server
-echo "=== Tick time under load"
-sed -n '/Server tick time/,/Vanilla.s mean tick time/p' "$WEB_LOG"
-if grep -qE 'This crash report has been saved|Encountered an unexpected exception' "$WEB_LOG"; then
-    cat "$WEB_LOG"
-    fail "boot-8-load: server crashed"
-fi
-if grep -q "Couldn't process command" "$WEB_LOG"; then
-    cat "$WEB_LOG"
-    fail "boot-8-load: a command threw an exception"
-fi
-echo "ok: the load test ran"
+    wait_for_log "Spawned 25 units for Blue" 60
+    sleep 2
+    red_at=$(grep -oE "Spawned [0-9]+ units for Red at -?[0-9]+,-?[0-9]+" "$WEB_LOG" | head -1 | grep -oE -- "-?[0-9]+,-?[0-9]+$")
+    blue_at=$(grep -oE "Spawned [0-9]+ units for Blue at -?[0-9]+,-?[0-9]+" "$WEB_LOG" | head -1 | grep -oE -- "-?[0-9]+,-?[0-9]+$")
+    [ -n "$red_at" ] && [ -n "$blue_at" ] || web_fail "$name: no spawn points for the armies"
+    echo "rts units $order red ${blue_at%,*} ${blue_at#*,}" >&3
+    echo "rts units $order blue ${red_at%,*} ${red_at#*,}" >&3
+    wait_for_log "$sent" 30
+    sleep 10
+    echo "rts perf reset" >&3
+    sleep 60
+    echo "rts perf" >&3
+    wait_for_log "Vanilla's mean tick time" 30
+    sleep 1
+    echo "rts memory" >&3
+    sleep 2
+    stop_server
+    echo "=== Tick time under load: $name ($order)"
+    sed -n '/Server tick time/,/Vanilla.s mean tick time/p' "$WEB_LOG"
+    if grep -qE 'This crash report has been saved|Encountered an unexpected exception' "$WEB_LOG"; then
+        cat "$WEB_LOG"
+        fail "$name: server crashed"
+    fi
+    if grep -q "Couldn't process command" "$WEB_LOG"; then
+        cat "$WEB_LOG"
+        fail "$name: a command threw an exception"
+    fi
+    echo "ok: the load test ran ($order)"
+}
+
+load_test boot-8-load attackmove "on an attack move to"
+load_test boot-8-load-march march "marching in formation to"
 
 echo "Server smoke test passed"
