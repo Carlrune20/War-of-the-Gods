@@ -1,20 +1,15 @@
 package com.warofthegods.unit;
 
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.EnumMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
-import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityCreature;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.EntityAISwimming;
 import net.minecraft.entity.ai.attributes.IAttributeInstance;
-import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
@@ -22,7 +17,6 @@ import net.minecraft.item.ItemArmor;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.pathfinding.PathNavigate;
-import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.IIcon;
 import net.minecraft.util.MathHelper;
@@ -41,14 +35,10 @@ import com.warofthegods.game.GoldMine;
 import com.warofthegods.game.Perf;
 import com.warofthegods.game.Resource;
 import com.warofthegods.game.SafeMode;
-import com.warofthegods.game.Spell;
 import com.warofthegods.game.Team;
-import com.warofthegods.game.Tree;
 import com.warofthegods.game.UnitKind;
 import com.warofthegods.game.Upgrade;
 import com.warofthegods.rts.AttackAlerts;
-import com.warofthegods.rts.Commanders;
-import com.warofthegods.web.WebMap;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -127,21 +117,16 @@ public class EntityUnit extends EntityCreature {
     }
 
     /** Blocks walked per path before planning the next one. */
-    private static final double LEG = 24;
+    static final double LEG = 24;
     /** How close a unit has to get to where it was sent. */
     private static final double ARRIVED = 1.5;
     /** Range at which guarding units notice enemies. */
-    private static final double GUARD_RANGE = 10;
-    /** Times in a row a unit may fail to make progress before it gives up on an order. */
-    private static final int MAX_STALLS = 6;
-    private static final double SPEED = 1.0;
+    static final double GUARD_RANGE = 10;
     /**
      * Movement speed: a mob's walking pace goes with the square of it, and at this it walks as fast as a player,
      * about 4.3 blocks a second.
      */
     private static final double MOVEMENT_SPEED = 0.316;
-    /** Ticks an archer draws its bow for, as long as a player takes to draw one fully. */
-    private static final int DRAW_TICKS = 20;
     /** How much faster than a warrior a rider goes. */
     private static final double MOUNTED_SPEED = 1.5;
     /**
@@ -157,26 +142,6 @@ public class EntityUnit extends EntityCreature {
     /** What arrows that hit a rider do, and blows up close, as a share of their damage. */
     private static final float MOUNTED_ARROW_DAMAGE = 0.75F;
     private static final float MOUNTED_MELEE_DAMAGE = 1.25F;
-    /** How much harder a Zamorak mage's fire strikes than a dark wizard's. */
-    private static final int MAGE_EXTRA_DAMAGE = 4;
-    /**
-     * A lesser demon hurls a fireball between its blows every so often, at least and at most this many ticks apart:
-     * the fireball's damage, how far it throws one and how long it takes to wind up.
-     */
-    private static final int FIREBALL_MIN_TICKS = 200;
-    private static final int FIREBALL_MAX_TICKS = 300;
-    private static final float FIREBALL_DAMAGE = 10;
-    private static final double FIREBALL_RANGE = 16;
-    private static final int FIREBALL_WINDUP = 12;
-    /** Ticks an archer waits after a shot before drawing again. */
-    private static final int ARCHER_REST = 10;
-    /**
-     * A trebuchet takes aim for so many ticks, lets the arm swing, lets the stone go so many ticks into the swing, and
-     * winds the arm back down for so many ticks after a throw before it can aim again.
-     */
-    private static final int TREBUCHET_AIM = 30;
-    public static final int TREBUCHET_RELEASE = 8;
-    public static final int TREBUCHET_RELOAD = 160;
     /**
      * How tall a trebuchet is to bump into and find its way under; it is only as wide as a rider, to fit through the
      * gaps a rider does, though it is drawn much bigger.
@@ -188,40 +153,16 @@ public class EntityUnit extends EntityCreature {
      */
     private static final float TREBUCHET_HIT_WIDTH = 6.0F;
     private static final float TREBUCHET_HIT_HEIGHT = 9.0F;
-    /** Damage a worker's hit does to an animal it hunts. */
-    private static final float HUNT_DAMAGE = 5;
-    /** How far a worker looks for another animal once a carcass is eaten up. */
-    private static final double NEXT_PREY_RANGE = 24;
-    /** How close a worker has to be to a carcass to carve it. */
-    private static final double CARVE_REACH = 1.8;
-    /** How far a target may move off before archers stop heading for the spots they were given to shoot from. */
-    private static final double SPOT_DRIFT = 6;
-    /** How far from its post a guarding unit follows whoever hit it, unless its stance lets it chase further. */
-    private static final double PURSUIT_RANGE = 48;
 
     /** Swords, axes, pickaxes and hoes: stone, then iron and diamond as the team researches them. */
     private static final Item[] SWORDS = { Items.stone_sword, Items.iron_sword, Items.diamond_sword };
     private static final Item[] AXES = { Items.stone_axe, Items.iron_axe, Items.diamond_axe };
-    private static final Item[] PICKAXES = { Items.stone_pickaxe, Items.iron_pickaxe, Items.diamond_pickaxe };
+    static final Item[] PICKAXES = { Items.stone_pickaxe, Items.iron_pickaxe, Items.diamond_pickaxe };
     private static final Item[] HOES = { Items.stone_hoe, Items.iron_hoe, Items.diamond_hoe };
     /** How far archers shoot, before upgrades. */
     public static final double ARCHER_RANGE = 14;
     /** How far archers shoot at buildings. */
-    private static final double ARCHER_BUILDING_RANGE = 9;
-    /** How close a worker has to be to the foot of a tree to chop it: a player's reach. */
-    private static final double CHOP_REACH = 4.5;
-    /** How close to the foot of a tree a worker touching its leaves can chop it from. */
-    private static final double LEAVES_REACH = 8;
-    /** How close a worker has to be to where a torch goes. */
-    private static final double TORCH_REACH = 2.5;
-    /** How close a worker has to be to a gold mine's rock to mine it. */
-    private static final double MINE_REACH = 2.5;
-    /** How far a worker looks for the next gold mine once one is mined out. */
-    private static final int NEXT_MINE_RANGE = 64;
-    /** How far round a storehouse it has just put up a worker looks for a tree or gold mine to work. */
-    private static final int STORE_GATHER_RANGE = 32;
-    /** How far a worker looks for the next tree once one falls. */
-    private static final int NEXT_TREE_RANGE = 14;
+    static final double ARCHER_BUILDING_RANGE = 9;
 
     private static final int WATCH_COLOR = 20;
     private static final int WATCH_KIND = 21;
@@ -247,45 +188,35 @@ public class EntityUnit extends EntityCreature {
     private static final int ELITE_DAMAGE = 3;
     /** How much tougher Armadyl's armour makes an aviansie. */
     private static final double ARMOUR_HEALTH_FACTOR = 1.5;
-    /** How far round where Skree's spells land they hit. */
-    private static final double SKREE_SPLASH = 2;
-    /** How far below it a target has to be for an archer of Armadyl or an aviansie ranger to shoot it from above. */
-    private static final double HIGH_SHOT = 4;
     /** What an unarmed goblin's punch does to a unit, half a warrior's blow before upgrades. */
     private static final double PUNCH_DAMAGE = 0.5;
-    /** Times less an unarmed goblin's punch does to a building than an armed goblin's axe. */
-    private static final int PUNCH_BUILDING_DIVISOR = 3;
     /** Health and damage a greater demon, then a black demon, has over a lesser demon. */
     private static final int[] DEMON_HEALTH = { 0, 40, 100 };
     private static final int[] DEMON_DAMAGE = { 0, 3, 6 };
     /** How much harder a hero hits a myth unit. */
     private static final float HERO_VS_MYTH_DAMAGE = 2.0F;
-    /** How much harder a hobgoblin's spear hits a rider or a centaur. */
-    private static final float SPEAR_VS_RIDERS = 2.0F;
     /** Ticks the computer waits after switching a hero's prayer before it switches again. */
     private static final int AI_PRAYER_SWITCH_TICKS = 100;
 
-    private String teamId = "";
-    private UnitKind kind = UnitKind.SOLDIER;
+    String teamId = "";
+    UnitKind kind = UnitKind.SOLDIER;
     private int number;
     /** Which look it wears, 0 to 127, picked at random when it is trained (see WATCH_LOOK). */
     private int look;
     /** Its name in logs and admin commands, with team and number: Red goblin 82. */
     private String label = "";
     /** The foot of the trunk of the tree a worker chops. */
-    private int treeX;
-    private int treeY;
-    private int treeZ;
-    private int chopTicks;
+    int treeX;
+    int treeY;
+    int treeZ;
     /** Whether the tree it last chopped was a mushroom, so it looks for another of those next; null if none. */
-    private Boolean harvesting;
+    Boolean harvesting;
     /** The gold mine a worker mines. */
     private int mineId;
-    private int mineTicks;
     /** Where a worker still has to put torches, in order: x, y, z each. */
-    private final List<int[]> torches = new ArrayList<>();
-    private Order order = Order.IDLE;
-    private Stance stance = Stance.DEFENSIVE;
+    final List<int[]> torches = new ArrayList<>();
+    Order order = Order.IDLE;
+    Stance stance = Stance.DEFENSIVE;
     /** The protection prayer it has up, if its kind can pray. */
     private Prayer prayer = Prayer.NONE;
     /** Ticks before the computer switches the prayer again. */
@@ -294,22 +225,20 @@ public class EntityUnit extends EntityCreature {
     private int steadyTick = -1;
     /** Ticks in a row it has been on the move; a rider that has been for a while is hard to hit with arrows. */
     private int movingTicks;
-    private double goalX;
-    private double goalZ;
-    private double postX;
-    private double postZ;
-    private boolean hasPost;
+    double goalX;
+    double goalZ;
+    double postX;
+    double postZ;
+    boolean hasPost;
     /** The unit or player an attack order is against, kept across restarts. */
-    private UUID targetId;
-    private EntityLivingBase target;
+    UUID targetId;
+    EntityLivingBase target;
     /** Whether the target was picked up while guarding rather than ordered. */
-    private boolean defending;
-    /** Whether the target picked up while guarding is one that hit the unit, which it follows further. */
-    private boolean provoked;
+    boolean defending;
     /** Enemies to attack one after another once the target is down, from a shift-click or an attack box. */
     private final List<UUID> attackQueue = new ArrayList<>();
     /** Whether the unit is on an attack move: going to x, z, fighting whatever enemies it meets on the way. */
-    private boolean attackMove;
+    boolean attackMove;
     private double attackMoveX;
     private double attackMoveZ;
     /**
@@ -318,13 +247,13 @@ public class EntityUnit extends EntityCreature {
      */
     private final List<double[]> moveQueue = new ArrayList<>();
     /** The building a build, work or attack order is for. */
-    private int buildingId;
+    int buildingId;
     /** Building sites a worker builds next, one after another, once done with the one it is on. */
-    private final List<Integer> buildQueue = new ArrayList<>();
+    final List<Integer> buildQueue = new ArrayList<>();
     /** The building that trained it, or 0. */
     private int trainedAt;
     /** Whether the computer trained it, and so commands it while it plays the team. */
-    private boolean aiControlled;
+    boolean aiControlled;
     /**
      * Whether a player has taken it over from the computer playing its team: the computer leaves it be until it
      * stands idle again. Not saved, so the computer has it back after a restart.
@@ -335,80 +264,63 @@ public class EntityUnit extends EntityCreature {
     private double followAcross;
     private double followBehind;
     /** Whether a worker is at the building site or workplace it was sent to, working. */
-    private boolean working;
+    boolean working;
     /** What a worker carries, by resource ordinal. */
-    private final long[] carrying = new long[Resource.values().length];
+    final long[] carrying = new long[Resource.values().length];
     /** Whether a worker is taking what it carries to a store. */
-    private boolean delivering;
+    boolean delivering;
     /** The animal a hunting worker is after, and where it was last seen. */
-    private UUID preyId;
-    private EntityLivingBase prey;
-    private double preyX;
-    private double preyZ;
+    UUID preyId;
+    EntityLivingBase prey;
+    double preyX;
+    double preyZ;
     /** The carcass a hunting worker carves, or 0. */
-    private int carcassId;
-    private int carveTicks;
+    int carcassId;
+    int carveTicks;
     /** Ticks an archer has drawn its bow for; 0 when it is not drawing. */
-    private int drawTicks;
+    int drawTicks;
     /** Whether the archer drew its bow this tick. */
-    private boolean drewThisTick;
+    boolean drewThisTick;
     /** On a client, ticks the archer has been seen drawing its bow for. */
     private int clientDrawTicks;
     /** Where an archer ordered to attack goes to shoot from, in a line with the others, and where its target was. */
-    private boolean hasSpot;
-    private double spotX;
-    private double spotZ;
-    private double anchorX;
-    private double anchorZ;
+    boolean hasSpot;
+    double spotX;
+    double spotZ;
+    double anchorX;
+    double anchorZ;
 
-    private int attackCooldown;
+    int attackCooldown;
     /** Ticks until a lesser demon may hurl its next fireball, and ticks left of the throw it is winding up. */
-    private int fireballTicks = FIREBALL_MIN_TICKS;
-    private int hurlTicks;
+    int fireballTicks = UnitFighting.FIREBALL_MIN_TICKS;
+    int hurlTicks;
     /** Ticks until a trebuchet's swinging arm lets its stone go, and where the stone is to come down. */
     private int stoneTicks;
     private double stoneX;
     private double stoneY;
     private double stoneZ;
     /** How high the ground is where a trebuchet ordered to throw at a spot is to throw; the spot is its goal. */
-    private double bombardY;
-    private int planTicks;
-    private int scanTicks;
-    private int progressTicks;
-    private double progressX;
-    private double progressZ;
-    private int stalls;
-    /**
-     * A second watch on whether the unit gets anywhere, which no new order starts again: an attack move given every
-     * few seconds, a chase that keeps switching targets, or following never let the one above run its course.
-     */
-    private int stuckTicks;
-    private double stuckX;
-    private double stuckZ;
-    private int stuckChecks;
+    double bombardY;
+    int planTicks;
+    int scanTicks;
+    int progressTicks;
+    double progressX;
+    double progressZ;
+    int stalls;
     /** Whether it set out for somewhere more than a few blocks off since the last look. */
-    private boolean triedToMove;
+    boolean triedToMove;
     /** Ticks in a row the unit has been inside a solid block. */
     private int buriedTicks;
-    /** Waypoints of the long route being walked, and where it leads; not saved, planned again after a restart. */
-    private List<double[]> route;
-    private double routeX = Double.NaN;
-    private double routeZ = Double.NaN;
-    /** The route asked for and being searched, or null. */
-    private Routes.Request planning;
-    /** The newest building when the route was planned, by id: one laid out since across the route has it plan again. */
-    private int routeBuildingId;
-    /** The enemy wall the route ends at, to break through, by building id; 0 for none. */
-    private int breachId;
     /**
      * The enemy wall it is breaking through, by building id, or 0; and the order it goes back to once the wall is
      * down. Not saved.
      */
-    private int breakingId;
-    private Order resumeOrder;
-    private int resumeBuildingId;
-    private EntityLivingBase resumeTarget;
-    private UUID resumeTargetId;
+    int breakingId;
+
+    final UnitWork work = new UnitWork(this);
+    final UnitFighting fighting = new UnitFighting(this);
+    final UnitNavigation navigation = new UnitNavigation(this);
+    final UnitFlight wings = new UnitFlight(this);
 
     public EntityUnit(World world) {
         super(world);
@@ -503,7 +415,7 @@ public class EntityUnit extends EntityCreature {
         return clientDrawTicks;
     }
 
-    private void setDrawing(boolean drawing) {
+    void setDrawing(boolean drawing) {
         if ((dataWatcher.getWatchableObjectByte(WATCH_DRAWING) != 0) != drawing) {
             dataWatcher.updateObject(WATCH_DRAWING, (byte) (drawing ? 1 : 0));
         }
@@ -624,7 +536,7 @@ public class EntityUnit extends EntityCreature {
     }
 
     /** Whether it is a goblin whose team has not researched armed goblins yet, and so punches with bare fists. */
-    private static boolean unarmed(UnitKind kind, Team team) {
+    static boolean unarmed(UnitKind kind, Team team) {
         return kind == UnitKind.GOBLIN && (team == null || !team.has(Upgrade.ARMED_GOBLINS));
     }
 
@@ -762,7 +674,7 @@ public class EntityUnit extends EntityCreature {
         return 0;
     }
 
-    private Team team() {
+    Team team() {
         Game game = GameManager.getGame();
         return game == null ? null : game.getTeam(teamId);
     }
@@ -1064,46 +976,6 @@ public class EntityUnit extends EntityCreature {
         return order == Order.BUILD ? buildQueue.size() : 0;
     }
 
-    /** Starts on the next queued site that still stands unfinished; false when there is none. */
-    private boolean buildNext() {
-        Game game = GameManager.getGame();
-        while (game != null && !buildQueue.isEmpty()) {
-            Building next = game.getBuilding(buildQueue.remove(0));
-            if (next != null && next.team.equals(teamId) && (!next.isComplete() || next.isDamaged())) {
-                List<Integer> rest = new ArrayList<>(buildQueue);
-                orderBuild(next);
-                buildQueue.addAll(rest);
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Sends a worker that has just put up a storehouse to the tree or gold mine nearest it, as that is what it was put
-     * up for; false when there is neither near it.
-     */
-    private boolean gatherNear(Game game, Building store) {
-        if (game == null || !isWorker()) {
-            return false;
-        }
-        double x = store.getCenterX();
-        double z = store.getCenterZ();
-        GoldMine mine = Units.nearestMine(game, x, z, STORE_GATHER_RANGE);
-        int[] tree = Trees.nearest(worldObj, game, x, z, STORE_GATHER_RANGE);
-        double mineDistance = mine == null ? Double.MAX_VALUE : mine.distanceTo(x, z);
-        double treeDistance = tree == null ? Double.MAX_VALUE : Math.hypot(tree[0] + 0.5 - x, tree[2] + 0.5 - z);
-        if (mine != null && mineDistance <= treeDistance) {
-            orderMine(mine);
-            return true;
-        }
-        if (tree != null) {
-            orderChop(tree[0], tree[1], tree[2]);
-            return true;
-        }
-        return false;
-    }
-
     /** Sends a worker to chop the tree with its trunk's foot at x, y, z. */
     void orderChop(int x, int y, int z) {
         order = Order.CHOP;
@@ -1111,7 +983,7 @@ public class EntityUnit extends EntityCreature {
         treeY = y;
         treeZ = z;
         working = false;
-        chopTicks = 0;
+        work.chopTicks = 0;
         delivering = getCarried() >= capacity();
         target = null;
         targetId = null;
@@ -1124,7 +996,7 @@ public class EntityUnit extends EntityCreature {
         order = Order.MINE;
         mineId = mine.id;
         working = false;
-        mineTicks = 0;
+        work.mineTicks = 0;
         delivering = getCarried() >= capacity();
         target = null;
         targetId = null;
@@ -1204,7 +1076,7 @@ public class EntityUnit extends EntityCreature {
      * now.
      */
     void queueAttack(EntityLivingBase target) {
-        if (order != Order.ATTACK || defending || resolveTarget() == null) {
+        if (order != Order.ATTACK || defending || fighting.resolveTarget() == null) {
             orderAttack(target);
             return;
         }
@@ -1281,7 +1153,7 @@ public class EntityUnit extends EntityCreature {
     }
 
     /** Attacks the target, keeping the attack move and the queue it is on. */
-    private void engage(EntityLivingBase target) {
+    void engage(EntityLivingBase target) {
         order = Order.ATTACK;
         this.target = target;
         targetId = target.getUniqueID();
@@ -1302,7 +1174,7 @@ public class EntityUnit extends EntityCreature {
      * Done with a target it was ordered at: on to the next queued enemy still alive, else on with the attack move,
      * else guards where it stands. Returns false only when it guards.
      */
-    private boolean nextAttack() {
+    boolean nextAttack() {
         while (!attackQueue.isEmpty()) {
             EntityLivingBase next = Units.get()
                 .findLiving(worldObj, attackQueue.remove(0));
@@ -1408,7 +1280,7 @@ public class EntityUnit extends EntityCreature {
         getNavigator().clearPathEntity();
     }
 
-    private void startOrder() {
+    void startOrder() {
         // A new order drops the queued building sites; buildNext puts the rest back.
         buildQueue.clear();
         stalls = 0;
@@ -1470,11 +1342,11 @@ public class EntityUnit extends EntityCreature {
         // The place moves with the player, so the way there is planned often.
         if (--planTicks <= 0 || getNavigator().noPath()) {
             planTicks = 10;
-            walkToward(slot[0], slot[1]);
+            navigation.walkToward(slot[0], slot[1]);
         }
     }
 
-    private void guardHere() {
+    void guardHere() {
         dropPlans();
         order = Order.IDLE;
         hasSpot = false;
@@ -1489,7 +1361,7 @@ public class EntityUnit extends EntityCreature {
     }
 
     /** Goes back to guarding its post, if it has one. */
-    private void backToPost() {
+    void backToPost() {
         order = Order.IDLE;
         hasSpot = false;
         working = false;
@@ -1596,20 +1468,6 @@ public class EntityUnit extends EntityCreature {
         return distanceSq < size * size;
     }
 
-    /**
-     * The square of how close it has to be to hit the target with a blow, measured to the target's middle: a
-     * man's reach and the target's half breadth as it is drawn, so it stops at the side of a trebuchet or a demon
-     * rather than walking into it. Slack is added to the square of a man's reach, as when it only looks whether it
-     * could.
-     */
-    private double meleeReachSq(EntityLivingBase target, double slack) {
-        double reach = Math.sqrt(width * 2 * width * 2 + target.width + slack);
-        if (target instanceof EntityUnit) {
-            reach += ((EntityUnit) target).hitMargin();
-        }
-        return reach * reach;
-    }
-
     /** A chaos priest praying at a temple faces it and now and then raises its hands, sparks rising round it. */
     public void pray(Building temple) {
         getLookHelper().setLookPosition(temple.getCenterX(), temple.groundY + 2, temple.getCenterZ(), 10, 30);
@@ -1660,22 +1518,22 @@ public class EntityUnit extends EntityCreature {
             diveTicks--;
         }
         if (kind == UnitKind.KREEARRA) {
-            tickWingBeat();
+            wings.tickWingBeat();
         }
         // Wedged in a block, as can happen when a building goes up round a unit or it is pushed into terrain: out
         // to the nearest open ground.
         // Wandering about on top of a tree's leaves, which it can walk on but not find its way down from, is as bad.
-        buriedTicks = !kind.flies() && (isEntityInsideOpaqueBlock() || order != Order.CHOP && onLeaves())
+        buriedTicks = !kind.flies() && (isEntityInsideOpaqueBlock() || order != Order.CHOP && navigation.onLeaves())
             ? buriedTicks + 1
             : 0;
         if (buriedTicks >= 20) {
             buriedTicks = 0;
             rescue();
         }
-        takePlannedRoute();
+        navigation.takePlannedRoute();
         tickOrder();
         if (!kind.flies()) {
-            watchStuck();
+            navigation.watchStuck();
         }
         if (!drewThisTick && drawTicks > 0) {
             drawTicks = 0;
@@ -1684,36 +1542,14 @@ public class EntityUnit extends EntityCreature {
     }
 
     /**
-     * Draws an archer's bow a tick further; returns true once it is fully drawn, when the arrow goes, after which it
-     * rests a moment before drawing again.
-     */
-    private boolean drawBow() {
-        if (attackCooldown > 0) {
-            return false;
-        }
-        drewThisTick = true;
-        if (drawTicks == 0) {
-            setDrawing(true);
-        }
-        if (++drawTicks < (kind.isSiege() ? TREBUCHET_AIM : DRAW_TICKS)) {
-            return false;
-        }
-        drawTicks = 0;
-        drewThisTick = false;
-        setDrawing(false);
-        attackCooldown = kind.isSiege() ? TREBUCHET_RELOAD : ARCHER_REST;
-        return true;
-    }
-
-    /**
      * Swings a trebuchet's arm to throw a stone at a spot: clients see the swing begin, and the stone goes a few ticks
      * into it, when the arm comes up over the top.
      */
-    private void throwStone(double x, double y, double z) {
+    void throwStone(double x, double y, double z) {
         stoneX = x;
         stoneY = y;
         stoneZ = z;
-        stoneTicks = TREBUCHET_RELEASE;
+        stoneTicks = UnitFighting.TREBUCHET_RELEASE;
         dataWatcher.updateObject(WATCH_THROWS, (byte) ((getWatchedThrows() + 1) & 0x7F));
         playSound("random.door_open", 1.5F, 0.5F);
     }
@@ -1738,37 +1574,37 @@ public class EntityUnit extends EntityCreature {
                 tickMove();
                 break;
             case ATTACK:
-                tickAttack();
+                fighting.tickAttack();
                 break;
             case BUILD:
-                tickBuild();
+                work.tickBuild();
                 break;
             case WORK:
-                tickWork();
+                work.tickWork();
                 break;
             case ATTACK_BUILDING:
-                tickAttackBuilding();
+                fighting.tickAttackBuilding();
                 break;
             case CHOP:
-                tickChop();
+                work.tickChop();
                 break;
             case MINE:
-                tickMine();
+                work.tickMine();
                 break;
             case LIGHT:
-                tickLight();
+                work.tickLight();
                 break;
             case HUNT:
-                tickHunt();
+                work.tickHunt();
                 break;
             case FOLLOW:
                 tickFollow();
                 break;
             case BOMBARD:
-                tickBombard();
+                fighting.tickBombard();
                 break;
             default:
-                tickGuard();
+                fighting.tickGuard();
         }
     }
 
@@ -1787,523 +1623,32 @@ public class EntityUnit extends EntityCreature {
         }
         if (getNavigator().noPath() && --planTicks <= 0) {
             planTicks = SafeMode.stretch(20);
-            walkToward(goalX, goalZ);
+            navigation.walkToward(goalX, goalZ);
         }
-        if (!madeProgress() && !nextMove()) {
+        if (!navigation.madeProgress() && !nextMove()) {
             guardHere();
         }
     }
 
-    /** Rolls in range of the spot, takes aim and throws, then stands where it threw from. */
-    private void tickBombard() {
-        if (distanceTo(goalX, goalZ) > archerRange()) {
-            if (getNavigator().noPath() && --planTicks <= 0) {
-                planTicks = SafeMode.stretch(20);
-                walkToward(goalX, goalZ);
-            }
-            if (!madeProgress()) {
-                guardHere();
-            }
-            return;
-        }
-        getNavigator().clearPathEntity();
-        getLookHelper().setLookPosition(goalX, bombardY, goalZ, 30, 30);
-        progressTicks = 0;
-        if (drawBow()) {
-            throwStone(goalX, bombardY, goalZ);
-            guardHere();
-        }
-    }
-
-    private Building building() {
+    Building building() {
         Game game = GameManager.getGame();
         Building building = game == null ? null : game.getBuilding(buildingId);
         return building != null && building.team.equals(teamId) ? building : null;
     }
 
-    private void tickBuild() {
-        Building site = building();
-        if (site == null) {
-            if (!buildNext()) {
-                getNavigator().clearPathEntity();
-                guardHere();
-            }
-            return;
-        }
-        if (site.isComplete() && !site.isDamaged()) {
-            // Built or repaired, by this worker and others: on to the next queued site, or farmers stay to work it.
-            if (buildNext()) {
-                return;
-            }
-            // Only so many work a farm: the rest go to another nearby with room, or stand by.
-            Game game = GameManager.getGame();
-            Building workplace = game == null || !isWorker() || !Units.takesWorkers(site) ? null
-                : Units.workplaceFor(game, this, site);
-            if (workplace != null) {
-                orderBuild(workplace);
-            } else if (site.type != BuildingType.STOREHOUSE || !gatherNear(game, site)) {
-                getNavigator().clearPathEntity();
-                guardHere();
-            }
-            return;
-        }
-        if (site.distanceTo(posX, posZ) <= Buildings.REACH) {
-            if (!working) {
-                working = true;
-                getNavigator().clearPathEntity();
-            }
-            getLookHelper().setLookPosition(site.getCenterX(), site.groundY + 1, site.getCenterZ(), 10, 30);
-            if (ticksExisted % 15 == 0) {
-                swingItem();
-            }
-            progressTicks = 0;
-            return;
-        }
-        working = false;
-        walkTo(site);
-    }
-
-    private void tickWork() {
-        Building workplace = building();
-        if (workplace == null || !workplace.type.isWorkplace()) {
-            getNavigator().clearPathEntity();
-            guardHere();
-            return;
-        }
-        if (!workplace.isComplete()) {
-            order = Order.BUILD;
-            working = false;
-            return;
-        }
-        if (delivering) {
-            deliver();
-            return;
-        }
-        if (workplace.distanceTo(posX, posZ) <= Buildings.REACH) {
-            if (!working) {
-                working = true;
-                getNavigator().clearPathEntity();
-            }
-            getLookHelper()
-                .setLookPosition(workplace.getCenterX(), workplace.groundY + 1, workplace.getCenterZ(), 10, 30);
-            // Now and then, as a farmer hoeing.
-            if (rand.nextInt(25) == 0) {
-                swingItem();
-            }
-            progressTicks = 0;
-            return;
-        }
-        working = false;
-        walkTo(workplace);
-    }
-
-    /**
-     * Chops the tree, carrying the wood to a store whenever its hands are full. When the tree falls it goes on to
-     * the nearest tree around; when there is none, it takes home what it has and waits there.
-     */
-    private void tickChop() {
-        if (delivering) {
-            deliver();
-            return;
-        }
-        Game game = GameManager.getGame();
-        if (game == null) {
-            return;
-        }
-        if (!Trees.isTrunk(worldObj.getBlock(treeX, treeY, treeZ))) {
-            // Felled, by this worker or another: on to the next of the same sort, so a woodcutter does not wander off
-            // picking mushrooms nor a picker off felling trees.
-            int[] next = harvesting == null ? Trees.nearest(worldObj, game, treeX + 0.5, treeZ + 0.5, NEXT_TREE_RANGE)
-                : Trees.nearestOnly(worldObj, game, treeX + 0.5, treeZ + 0.5, NEXT_TREE_RANGE, harvesting);
-            if (next != null) {
-                orderChop(next[0], next[1], next[2]);
-            } else if (getCarried() > 0) {
-                delivering = true;
-                working = false;
-                startOrder();
-            } else {
-                getNavigator().clearPathEntity();
-                guardHere();
-            }
-            return;
-        }
-        double dx = treeX + 0.5 - posX;
-        double dz = treeZ + 0.5 - posZ;
-        double away = Math.sqrt(dx * dx + dz * dz);
-        // Leaves often stand in the way of the trunk; a worker in among them can chop it from there.
-        if (away > CHOP_REACH && !(away <= LEAVES_REACH && touchingLeaves())) {
-            working = false;
-            if (getNavigator().noPath() && --planTicks <= 0) {
-                planTicks = SafeMode.stretch(20);
-                // To the side of the trunk facing the worker; the trunk itself is solid.
-                double distance = Math.max(0.01, Math.sqrt(dx * dx + dz * dz));
-                walkToward(treeX + 0.5 - dx / distance * 1.2, treeZ + 0.5 - dz / distance * 1.2);
-            }
-            if (!madeProgress()) {
-                guardHere();
-            }
-            return;
-        }
-        if (!working) {
-            working = true;
-            getNavigator().clearPathEntity();
-        }
-        progressTicks = 0;
-        getLookHelper().setLookPosition(treeX + 0.5, treeY + 1, treeZ + 0.5, 10, 30);
-        boolean mushroom = Trees.isMushroom(worldObj.getBlock(treeX, treeY, treeZ));
-        harvesting = mushroom;
-        if (ticksExisted % 12 == 0) {
-            swingItem();
-            worldObj.playSoundAtEntity(this, mushroom ? "dig.cloth" : "dig.wood", 0.5F, 0.8F + rand.nextFloat() * 0.4F);
-        }
-        Team team = game.getTeam(teamId);
-        int needed = Config.chopSeconds * 20;
-        if (team != null && team.has(Upgrade.DIAMOND_AXES)) {
-            needed = needed / 2;
-        } else if (team != null && team.has(Upgrade.SHARP_AXES)) {
-            needed = needed * 2 / 3;
-        }
-        if (++chopTicks < Math.max(1, needed)) {
-            return;
-        }
-        chopTicks = 0;
-        Tree tree = Trees.track(worldObj, game, treeX, treeY, treeZ);
-        long[] wood = new long[carrying.length];
-        // A mushroom gives food, gathered with a hoe; a tree wood.
-        Resource gives = mushroom ? Resource.FOOD : Resource.WOOD;
-        wood[gives.ordinal()] = game.chopTree(tree, Config.chopWood);
-        // Cracks spread up the trunk as it is chopped.
-        int stage = (int) (10 * (1 - tree.getWood() / (double) tree.maxWood));
-        worldObj.destroyBlockInWorldPartially((int) (tree.key() & 0x7FFFFFFF), treeX, treeY, treeZ, Math.min(9, stage));
-        if (tree.getWood() <= 0) {
-            worldObj.destroyBlockInWorldPartially((int) (tree.key() & 0x7FFFFFFF), treeX, treeY, treeZ, -1);
-            Trees.fell(worldObj, game, tree);
-        }
-        if (wood[gives.ordinal()] > 0) {
-            gather(wood);
-        }
-    }
-
-    private GoldMine mine() {
+    GoldMine mine() {
         Game game = GameManager.getGame();
         return game == null ? null : game.getMine(mineId);
     }
 
-    /**
-     * Mines the gold mine, carrying the gold to a store whenever its hands are full. When the mine is mined out it goes
-     * on to the nearest mine around; when there is none, it takes home what it has and waits there.
-     */
-    private void tickMine() {
-        if (delivering) {
-            deliver();
-            return;
-        }
-        Game game = GameManager.getGame();
-        GoldMine mine = mine();
-        if (game == null) {
-            return;
-        }
-        if (mine == null || mine.isDepleted()) {
-            GoldMine next = Units.nearestMine(game, posX, posZ, NEXT_MINE_RANGE);
-            if (next != null) {
-                orderMine(next);
-            } else if (getCarried() > 0) {
-                delivering = true;
-                working = false;
-                startOrder();
-            } else {
-                getNavigator().clearPathEntity();
-                guardHere();
-            }
-            return;
-        }
-        if (mine.distanceTo(posX, posZ) > MINE_REACH) {
-            working = false;
-            if (getNavigator().noPath() && --planTicks <= 0) {
-                planTicks = SafeMode.stretch(20);
-                double[] spot = mine.nearestOutside(posX, posZ);
-                walkToward(spot[0], spot[1]);
-            }
-            if (!madeProgress()) {
-                guardHere();
-            }
-            return;
-        }
-        if (!working) {
-            working = true;
-            getNavigator().clearPathEntity();
-        }
-        progressTicks = 0;
-        getLookHelper().setLookPosition(mine.getCenterX(), mine.groundY + 1.5, mine.getCenterZ(), 10, 30);
-        if (ticksExisted % 12 == 0) {
-            swingItem();
-            worldObj.playSoundAtEntity(this, "dig.stone", 0.5F, 0.8F + rand.nextFloat() * 0.4F);
-        }
-        Team team = game.getTeam(teamId);
-        int needed = Config.mineSeconds * 20;
-        if (team != null && team.has(Upgrade.DIAMOND_PICKAXES)) {
-            needed = needed / 2;
-        } else if (team != null && team.has(Upgrade.PICKAXES)) {
-            needed = needed * 2 / 3;
-        }
-        if (++mineTicks < Math.max(1, needed)) {
-            return;
-        }
-        mineTicks = 0;
-        long[] gold = new long[carrying.length];
-        gold[Resource.GOLD.ordinal()] = game.mine(mine, Config.mineGold);
-        if (mine.isDepleted()) {
-            Buildings.get()
-                .features()
-                .deplete((WorldServer) worldObj, game, mine);
-        }
-        if (gold[Resource.GOLD.ordinal()] > 0) {
-            gather(gold);
-        }
-    }
-
-    /** Whether any leaves are right up against it. */
-    private boolean touchingLeaves() {
-        AxisAlignedBB box = boundingBox.expand(0.3, 0.1, 0.3);
-        for (int x = MathHelper.floor_double(box.minX); x <= MathHelper.floor_double(box.maxX); x++) {
-            for (int y = MathHelper.floor_double(box.minY); y <= MathHelper.floor_double(box.maxY); y++) {
-                for (int z = MathHelper.floor_double(box.minZ); z <= MathHelper.floor_double(box.maxZ); z++) {
-                    if (worldObj.getBlock(x, y, z)
-                        .getMaterial() == Material.leaves) {
-                        return true;
-                    }
-                }
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Walks to each spot in turn and puts a torch there, paying for it in wood, unless the spot has been lit or built
-     * on meanwhile. Out of wood, or out of spots, it stands guard where it is.
-     */
-    private void tickLight() {
-        if (torches.isEmpty()) {
-            getNavigator().clearPathEntity();
-            guardHere();
-            return;
-        }
-        int[] spot = torches.get(0);
-        if (!Torches.stillDark(worldObj, spot[0], spot[1], spot[2])) {
-            torches.remove(0);
-            startOrder();
-            return;
-        }
-        if (distanceTo(spot[0] + 0.5, spot[2] + 0.5) > TORCH_REACH || Math.abs(posY - spot[1]) > 3) {
-            if (getNavigator().noPath() && --planTicks <= 0) {
-                planTicks = SafeMode.stretch(20);
-                walkToward(spot[0] + 0.5, spot[2] + 0.5);
-            }
-            if (!madeProgress()) {
-                // Cannot get there: on to the next one.
-                torches.remove(0);
-                startOrder();
-            }
-            return;
-        }
-        Game game = GameManager.getGame();
-        Team team = game == null ? null : game.getTeam(teamId);
-        if (team == null) {
-            return;
-        }
-        if (Config.torchWood > 0) {
-            Map<Resource, Long> cost = new EnumMap<>(Resource.class);
-            cost.put(Resource.WOOD, (long) Config.torchWood);
-            if (!team.spend(cost)) {
-                getNavigator().clearPathEntity();
-                guardHere();
-                return;
-            }
-        }
-        getLookHelper().setLookPosition(spot[0] + 0.5, spot[1], spot[2] + 0.5, 10, 30);
-        swingItem();
-        worldObj.setBlock(spot[0], spot[1], spot[2], Blocks.torch, 5, 3);
-        worldObj.playSoundEffect(spot[0] + 0.5, spot[1] + 0.5, spot[2] + 0.5, "dig.wood", 0.6F, 1.2F);
-        WebMap.blocksChanged(worldObj, spot[0], spot[2], spot[0], spot[2]);
-        torches.remove(0);
-        startOrder();
-    }
-
-    /**
-     * Hunts an animal down, then carves food off its carcass, carrying it to a store whenever its hands are full and
-     * coming back for more. Once the carcass is eaten up it goes after the nearest animal around; with none left, it
-     * takes home what it has and waits there.
-     */
-    private void tickHunt() {
-        if (delivering) {
-            deliver();
-            return;
-        }
-        Hunting.Carcass carcass = Hunting.get(carcassId);
-        if (carcass == null) {
-            carcassId = 0;
-            EntityLivingBase animal = resolvePrey();
-            if (animal != null) {
-                chase(animal);
-                return;
-            }
-            // Down, by this worker or another unit: to its carcass, if it left one, or on to the next.
-            Hunting.Carcass left = Hunting.nearest(preyX, preyZ, 4);
-            EntityLivingBase next = left == null ? nearestPrey() : null;
-            if (left != null) {
-                carcassId = left.id;
-                working = false;
-                startOrder();
-            } else if (next != null) {
-                orderHunt(next);
-            } else if (getCarried() > 0) {
-                delivering = true;
-                working = false;
-                startOrder();
-            } else {
-                getNavigator().clearPathEntity();
-                guardHere();
-            }
-            return;
-        }
-        if (distanceTo(carcass.x, carcass.z) > CARVE_REACH) {
-            working = false;
-            if (getNavigator().noPath() && --planTicks <= 0) {
-                planTicks = SafeMode.stretch(20);
-                walkToward(carcass.x, carcass.z);
-            }
-            if (!madeProgress()) {
-                guardHere();
-            }
-            return;
-        }
-        if (!working) {
-            working = true;
-            getNavigator().clearPathEntity();
-        }
-        progressTicks = 0;
-        getLookHelper().setLookPosition(carcass.x, carcass.y, carcass.z, 10, 30);
-        if (ticksExisted % 15 == 0) {
-            swingItem();
-        }
-        if (++carveTicks < Math.max(1, Config.huntSeconds * 20)) {
-            return;
-        }
-        carveTicks = 0;
-        long[] food = new long[carrying.length];
-        food[Resource.FOOD.ordinal()] = Hunting.carve(carcass, Config.huntFood);
-        if (food[Resource.FOOD.ordinal()] > 0) {
-            gather(food);
-        }
-        if (carcass.getFood() <= 0) {
-            carcassId = 0;
-            prey = null;
-            preyId = null;
-            preyX = carcass.x;
-            preyZ = carcass.z;
-        }
-    }
-
-    /** Runs the animal down and hits it until it falls. */
-    private void chase(EntityLivingBase animal) {
-        working = false;
-        preyX = animal.posX;
-        preyZ = animal.posZ;
-        getLookHelper().setLookPositionWithEntity(animal, 30, 30);
-        double distanceSq = getDistanceSq(animal.posX, animal.boundingBox.minY, animal.posZ);
-        double reach = width * 2 * width * 2 + animal.width;
-        if (distanceSq <= reach + 1) {
-            if (attackCooldown <= 0) {
-                attackCooldown = 15;
-                swingItem();
-                animal.attackEntityFrom(DamageSource.causeMobDamage(this), HUNT_DAMAGE);
-            }
-            progressTicks = 0;
-            return;
-        }
-        if (--planTicks <= 0) {
-            planTicks = 10 + rand.nextInt(5);
-            if (Math.sqrt(distanceSq) > LEG || !pathTo(animal)) {
-                walkToward(animal.posX, animal.posZ);
-            }
-        }
-        if (!madeProgress()) {
-            guardHere();
-        }
-    }
-
-    private EntityLivingBase resolvePrey() {
-        if (prey != null && (!prey.isEntityAlive() || prey.worldObj != worldObj)) {
-            prey = null;
-            preyId = null;
-        }
-        if (prey == null && preyId != null) {
-            prey = Units.get()
-                .findLiving(worldObj, preyId);
-            if (prey == null || !prey.isEntityAlive()) {
-                prey = null;
-                preyId = null;
-            }
-        }
-        return prey;
-    }
-
-    /** The nearest animal worth hunting around where the last one fell, or null. */
-    private EntityLivingBase nearestPrey() {
-        EntityLivingBase best = null;
-        double bestDistance = NEXT_PREY_RANGE * NEXT_PREY_RANGE;
-        for (Object object : worldObj
-            .getEntitiesWithinAABB(EntityLivingBase.class, boundingBox.expand(NEXT_PREY_RANGE, 6, NEXT_PREY_RANGE))) {
-            EntityLivingBase other = (EntityLivingBase) object;
-            if (!other.isEntityAlive() || Hunting.foodOf(other) <= 0) {
-                continue;
-            }
-            double dx = other.posX - preyX;
-            double dz = other.posZ - preyZ;
-            if (dx * dx + dz * dz < bestDistance) {
-                best = other;
-                bestDistance = dx * dx + dz * dz;
-            }
-        }
-        return best;
-    }
-
     /** The nearest town hall or storehouse of the unit's team, or null. */
-    private Building store() {
+    Building store() {
         Game game = GameManager.getGame();
         return game == null ? null : Buildings.nearestStore(game, teamId, posX, posZ);
     }
 
-    /** Carries what the worker gathered to the nearest store and hands it to the team, then goes back to work. */
-    private void deliver() {
-        working = false;
-        Building store = store();
-        if (store == null) {
-            // Nowhere to take it; wait where it is until there is.
-            getNavigator().clearPathEntity();
-            progressTicks = 0;
-            return;
-        }
-        if (store.distanceTo(posX, posZ) > Buildings.REACH) {
-            walkTo(store);
-            return;
-        }
-        Game game = GameManager.getGame();
-        Team team = game.getTeam(teamId);
-        if (team != null) {
-            for (Resource resource : Resource.values()) {
-                if (carrying[resource.ordinal()] > 0) {
-                    team.addResource(resource, carrying[resource.ordinal()]);
-                }
-            }
-        }
-        Arrays.fill(carrying, 0);
-        delivering = false;
-        startOrder();
-    }
-
     /** The enemy building an attack order is against, or null once it is gone or no longer an enemy's. */
-    private Building targetBuilding() {
+    Building targetBuilding() {
         Game game = GameManager.getGame();
         Building building = game == null ? null : game.getBuilding(buildingId);
         if (building == null) {
@@ -2314,88 +1659,7 @@ public class EntityUnit extends EntityCreature {
         return team != null && owner != null && game.areEnemies(team, owner) ? building : null;
     }
 
-    private void tickAttackBuilding() {
-        Building building = targetBuilding();
-        if (building == null && breakingId != 0 && buildingId == breakingId) {
-            // Through the wall: on with what it was doing.
-            resumeAfterBreach();
-            return;
-        }
-        if (building == null) {
-            if (defending) {
-                backToPost();
-            } else {
-                nextAttack();
-            }
-            return;
-        }
-        // Enemies coming at a unit on guard, or on an attack move, come first.
-        if ((defending || attackMove) && --scanTicks <= 0) {
-            scanTicks = 10 + rand.nextInt(5);
-            EntityLivingBase enemy = Units.get()
-                .findEnemyNear(this, guardRange());
-            if (enemy != null) {
-                if (defending) {
-                    defend(enemy);
-                } else {
-                    engage(enemy);
-                }
-                return;
-            }
-        }
-        if (kind.landsToFight() && building.distanceTo(posX, posZ) <= LAND_RANGE) {
-            landing = true;
-        }
-        if (building.distanceTo(posX, posZ) <= buildingReach()) {
-            getNavigator().clearPathEntity();
-            getLookHelper().setLookPosition(building.getCenterX(), building.groundY + 1, building.getCenterZ(), 30, 30);
-            // Knights hit buildings harder than warriors, and heroes harder still.
-            // Orks and ogres smash them harder still.
-            int damage = (int) (Config.unitBuildingDamage * (1 + (kind.extraDamage + kind.extraArrowDamage) / 3)
-                * kind.buildingDamageFactor());
-            // Bare fists barely dent a wall: unarmed goblins hit buildings a third as hard.
-            if (unarmed(kind, team())) {
-                damage = Math.max(1, damage / PUNCH_BUILDING_DIVISOR);
-            }
-            if (kind.ranged) {
-                if (drawBow()) {
-                    // A trebuchet's stone does its damage where it bursts.
-                    if (kind.isSiege()) {
-                        throwStone(building.getCenterX(), building.groundY + 1, building.getCenterZ());
-                        progressTicks = 0;
-                        return;
-                    }
-                    // A wizard's spell, or an archer's arrow; either way the building takes the same.
-                    if (kind.isCaster()) {
-                        EntitySpell spell = new EntitySpell(worldObj, this, teamId, pickSpell(null), 0);
-                        spell.aimAt(building.getCenterX(), building.groundY + 2, building.getCenterZ());
-                        worldObj.spawnEntityInWorld(spell);
-                    } else {
-                        EntityTeamArrow arrow = new EntityTeamArrow(worldObj, this);
-                        arrow.aimAt(building.getCenterX(), building.groundY + 2, building.getCenterZ(), 0);
-                        worldObj.spawnEntityInWorld(arrow);
-                        playSound("random.bow", 1.0F, 1.0F / (rand.nextFloat() * 0.4F + 0.8F));
-                    }
-                    Buildings.get()
-                        .damage(building, damage / 2, getLabel(), this);
-                }
-            } else if (attackCooldown <= 0) {
-                attackCooldown = 20;
-                swingItem();
-                Buildings.get()
-                    .damage(building, damage, getLabel(), this);
-            }
-            if (GameManager.getGame() != null && GameManager.getGame()
-                .getBuilding(building.id) == null) {
-                WarFavor.razed(this);
-            }
-            progressTicks = 0;
-            return;
-        }
-        walkTo(building);
-    }
-
-    private double buildingReach() {
+    double buildingReach() {
         if (kind.isSiege()) {
             return archerRange();
         }
@@ -2416,547 +1680,21 @@ public class EntityUnit extends EntityCreature {
         return range;
     }
 
-    /** Whether it is an archer of Armadyl or an aviansie ranger well above the target, to shoot farther and harder. */
-    private boolean shootsFromAbove(EntityLivingBase target) {
-        if (target == null || posY - target.posY < HIGH_SHOT) {
-            return false;
-        }
-        Team team = team();
-        return kind == UnitKind.AVIANSIE_RANGER
-            || kind == UnitKind.ARCHER && team != null && team.getFaction() == Faction.ARMADYL;
-    }
-
     /** Range at which a guarding unit notices enemies: farther for archers, who shoot from where they stand. */
-    private double guardRange() {
+    double guardRange() {
         return (kind.ranged ? archerRange() : GUARD_RANGE) * stance.rangeFactor;
     }
 
-    /** Whether the unit can hit the target from where it stands, by sword or by bow. */
-    private boolean inReach(EntityLivingBase target) {
-        double distanceSq = getDistanceSq(target.posX, target.boundingBox.minY, target.posZ);
-        if (kind.ranged) {
-            double range = archerRange() + (shootsFromAbove(target) ? 2 : 0);
-            return distanceSq <= range * range;
-        }
-        return distanceSq <= meleeReachSq(target, 1);
-    }
-
-    private void shoot(EntityLivingBase victim) {
-        if (kind.isSiege()) {
-            throwStone(victim.posX, victim.boundingBox.minY, victim.posZ);
-            return;
-        }
-        if (kind.isCaster()) {
-            cast(victim);
-            return;
-        }
-        Team team = team();
-        EntityTeamArrow arrow = new EntityTeamArrow(worldObj, this);
-        arrow.aim(
-            victim,
-            Config.archerDamage + kind.extraArrowDamage
-                + (team != null && team.has(Upgrade.FLETCHING) ? 1 : 0)
-                + (kind == UnitKind.ARCHER && team != null && team.has(Upgrade.ARMADYL_CROSSBOWS) ? 2 : 0)
-                + (shootsFromAbove(victim) ? 1 : 0)
-                + (kind == UnitKind.KREEARRA && lieutenantLives() ? LIEUTENANT_BONUS : 0));
-        arrow.setFlaming(team != null && team.has(Upgrade.FIRE_ARROWS));
-        if (kind.throwsAxes()) {
-            // An axe-thrower throws the axe in its hand, with a swing of its arm.
-            arrow.setAxe(true);
-            swingItem();
-            worldObj.spawnEntityInWorld(arrow);
-            playSound("random.bow", 0.8F, 0.5F + rand.nextFloat() * 0.2F);
-            return;
-        }
-        worldObj.spawnEntityInWorld(arrow);
-        playSound("random.bow", 1.0F, 1.0F / (rand.nextFloat() * 0.4F + 0.8F));
-    }
-
-    /** Casts a spell at the victim: now and then a curse it is not already under, otherwise a strike. */
-    private void cast(EntityLivingBase victim) {
-        Spell spell = pickSpell(victim);
-        float damage = spell.isCurse() ? 0
-            : spell.damage + (kind == UnitKind.ZAMORAK_MAGE ? MAGE_EXTRA_DAMAGE : kind.extraArrowDamage);
-        EntitySpell bolt = new EntitySpell(worldObj, this, teamId, spell, damage);
-        if (kind == UnitKind.SKREE) {
-            // Skree's gusts blow over everyone round where they land.
-            bolt.setSplash(SKREE_SPLASH);
-        }
-        bolt.aim(victim);
-        worldObj.spawnEntityInWorld(bolt);
-        playSound(spell == Spell.FIRE ? "mob.ghast.fireball" : "random.fizz", 0.6F, 1.2F + rand.nextFloat() * 0.3F);
-    }
-
-    /**
-     * A lesser demon's fireball, between its blows: when it is due and the target is in sight and in range, the demon
-     * stops and winds up, its arm raised, and then hurls it. Returns whether it is busy throwing this tick.
-     */
-    private boolean hurlFireball(EntityLivingBase victim) {
-        if (hurlTicks > 0) {
-            getNavigator().clearPathEntity();
-            if (--hurlTicks > 0) {
-                return true;
-            }
-            setDrawing(false);
-            fireballTicks = FIREBALL_MIN_TICKS + rand.nextInt(FIREBALL_MAX_TICKS - FIREBALL_MIN_TICKS + 1);
-            EntitySpell ball = new EntitySpell(worldObj, this, teamId, Spell.FIREBALL, FIREBALL_DAMAGE);
-            ball.aim(victim);
-            worldObj.spawnEntityInWorld(ball);
-            swingItem();
-            playSound("mob.ghast.fireball", 1.5F, 0.6F + rand.nextFloat() * 0.2F);
-            return true;
-        }
-        if (fireballTicks > 0 || getDistanceSqToEntity(victim) > FIREBALL_RANGE * FIREBALL_RANGE
-            || !getEntitySenses().canSee(victim)) {
-            return false;
-        }
-        hurlTicks = FIREBALL_WINDUP;
-        setDrawing(true);
-        getNavigator().clearPathEntity();
-        ((WorldServer) worldObj).func_147487_a("flame", posX, posY + height * 0.8, posZ, 15, 0.4, 0.4, 0.4, 0.02);
-        playSound("mob.blaze.breathe", 1.0F, 0.6F);
-        return true;
-    }
-
-    /** One of the spells it knows: a curse the victim is not under, one time in three, else a strike at random. */
-    private Spell pickSpell(EntityLivingBase victim) {
-        List<Spell> strikes = new ArrayList<>();
-        List<Spell> curses = new ArrayList<>();
-        for (Spell spell : kind.spells()) {
-            if (!spell.isCurse()) {
-                strikes.add(spell);
-            } else if (victim != null && !victim.isPotionActive(spell.potion)) {
-                curses.add(spell);
-            }
-        }
-        if (!curses.isEmpty() && (strikes.isEmpty() || rand.nextInt(3) == 0)) {
-            return curses.get(rand.nextInt(curses.size()));
-        }
-        return strikes.isEmpty() ? Spell.FIRE : strikes.get(rand.nextInt(strikes.size()));
-    }
-
     /** Walks toward the nearest side of a building; gives up and guards when stuck too long. */
-    private void walkTo(Building building) {
+    void walkTo(Building building) {
         if (getNavigator().noPath() && --planTicks <= 0) {
             planTicks = SafeMode.stretch(20);
             double[] spot = building.nearestOutside(posX, posZ);
-            walkToward(spot[0], spot[1]);
+            navigation.walkToward(spot[0], spot[1]);
         }
-        if (!madeProgress()) {
+        if (!navigation.madeProgress()) {
             guardHere();
         }
-    }
-
-    private void tickAttack() {
-        EntityLivingBase current = resolveTarget();
-        boolean tooFar = defending && hasPost
-            && current != null
-            && (stance == Stance.HOLD ? !inReach(current) : current.getDistance(postX, current.posY, postZ) > leash());
-        if (current == null || tooFar) {
-            if (defending) {
-                backToPost();
-            } else {
-                nextAttack();
-            }
-            return;
-        }
-        getLookHelper().setLookPositionWithEntity(current, 30, 30);
-        if (kind == UnitKind.LESSER_DEMON && hurlFireball(current)) {
-            progressTicks = 0;
-            return;
-        }
-        double distanceSq = getDistanceSq(current.posX, current.boundingBox.minY, current.posZ);
-        if (hasSpot) {
-            // First into line with the other archers, unless the target has gone elsewhere meanwhile.
-            double drift = Math.hypot(current.posX - anchorX, current.posZ - anchorZ);
-            if (drift > SPOT_DRIFT || distanceTo(spotX, spotZ) <= 1.2) {
-                hasSpot = false;
-                getNavigator().clearPathEntity();
-            } else {
-                if (getNavigator().noPath() && --planTicks <= 0) {
-                    planTicks = SafeMode.stretch(20);
-                    walkToward(spotX, spotZ);
-                }
-                if (!madeProgress()) {
-                    hasSpot = false;
-                }
-                return;
-            }
-        }
-        if (!kind.ranged && current instanceof EntityUnit && ((EntityUnit) current).isAirborne() && !isAirborne()) {
-            // Out of reach of its sword: let it go.
-            target = null;
-            targetId = null;
-            if (defending) {
-                backToPost();
-            } else {
-                nextAttack();
-            }
-            return;
-        }
-        if (kind.landsToFight() && Math.hypot(current.posX - posX, current.posZ - posZ) <= LAND_RANGE
-            && !(current instanceof EntityUnit && ((EntityUnit) current).isAirborne())) {
-            landing = true;
-        }
-        double reach = archerRange() + (shootsFromAbove(current) ? 2 : 0);
-        if (kind.ranged && distanceSq <= reach * reach && getEntitySenses().canSee(current)) {
-            getNavigator().clearPathEntity();
-            if (drawBow()) {
-                shoot(current);
-            }
-            progressTicks = 0;
-            return;
-        }
-        if (!kind.ranged && distanceSq <= meleeReachSq(current, 0)) {
-            if (attackCooldown <= 0 && getEntitySenses().canSee(current)) {
-                attackCooldown = 20;
-                swingItem();
-                attackEntityAsMob(current);
-            }
-            progressTicks = 0;
-            return;
-        }
-        if (--planTicks <= 0) {
-            planTicks = 10 + rand.nextInt(5);
-            if (Math.sqrt(distanceSq) > 3) {
-                triedToMove = true;
-            }
-            if (Math.sqrt(distanceSq) > LEG || !pathTo(current)) {
-                walkToward(current.posX, current.posZ);
-            }
-        }
-        if (!madeProgress()) {
-            if (defending) {
-                backToPost();
-            } else {
-                // Out of reach: on to the next enemy queued, if any.
-                nextAttack();
-            }
-        }
-    }
-
-    private void tickGuard() {
-        if (!hasPost) {
-            postX = posX;
-            postZ = posZ;
-            hasPost = true;
-        }
-        if (kind.fights() && stance != Stance.PASSIVE && --scanTicks <= 0) {
-            scanTicks = SafeMode.stretch(10 + rand.nextInt(5));
-            EntityLivingBase enemy = Units.get()
-                .findEnemyNear(this, guardRange());
-            if (enemy != null && (stance != Stance.HOLD || inReach(enemy))) {
-                defend(enemy);
-                return;
-            }
-            double buildingRange = kind.ranged ? ARCHER_BUILDING_RANGE
-                : stance == Stance.HOLD ? Buildings.REACH : GUARD_RANGE;
-            Building building = Units.get()
-                .findEnemyBuildingNear(this, buildingRange, !aiControlled);
-            if (building != null) {
-                order = Order.ATTACK_BUILDING;
-                buildingId = building.id;
-                defending = true;
-                startOrder();
-                return;
-            }
-        }
-        if (distanceTo(postX, postZ) > 2 && getNavigator().noPath() && --planTicks <= 0) {
-            planTicks = SafeMode.stretch(40);
-            walkToward(postX, postZ);
-        }
-    }
-
-    private void defend(EntityLivingBase enemy) {
-        defend(enemy, false);
-    }
-
-    /** Fights the enemy from guard; one that hit the unit it follows further from its post. */
-    private void defend(EntityLivingBase enemy, boolean hitBy) {
-        order = Order.ATTACK;
-        target = enemy;
-        targetId = null;
-        defending = true;
-        startOrder();
-        provoked = hitBy;
-    }
-
-    /**
-     * How far from the unit's post an enemy it picked up on guard may be before it gives up and goes back. An archer
-     * shoots from where it stands, so its range adds to how far it walks; whoever hit the unit it follows further.
-     */
-    private double leash() {
-        double chase = provoked ? Math.max(stance.chaseRange, PURSUIT_RANGE) : stance.chaseRange;
-        return chase + (kind.ranged ? archerRange() : 0);
-    }
-
-    private EntityLivingBase resolveTarget() {
-        if (target != null && (!target.isEntityAlive() || target.worldObj != worldObj)) {
-            target = null;
-        }
-        if (target instanceof EntityPlayer && Commanders.get()
-            .isCommanding(target.getUniqueID())) {
-            // They went up to command; their body stayed here.
-            target = Commanders.get()
-                .bodyOf(target.getUniqueID());
-        }
-        if (target == null && targetId != null) {
-            target = Units.get()
-                .findLiving(worldObj, targetId);
-            if (target == null || !target.isEntityAlive()) {
-                target = null;
-                targetId = null;
-            }
-        }
-        return target;
-    }
-
-    /**
-     * Plans a path toward x, z: straight at it at most {@link #LEG} blocks, or if that fails a shorter leg off to
-     * either side. When nothing works it walks straight ahead and hopes.
-     */
-    private void walkToward(double x, double z) {
-        if (distanceTo(x, z) > 3) {
-            triedToMove = true;
-        }
-        if (kind.flies()) {
-            // Straight there, over whatever is in the way.
-            getNavigator().tryMoveToXYZ(x, posY, z, SPEED);
-            return;
-        }
-        double[] next = nextWaypoint(x, z);
-        if (next == null) {
-            return;
-        }
-        x = next[0];
-        z = next[1];
-        double dx = x - posX;
-        double dz = z - posZ;
-        double distance = Math.sqrt(dx * dx + dz * dz);
-        if (distance < 0.01) {
-            return;
-        }
-        double side = stalls % 2 == 0 ? 1 : -1;
-        double[] angles = stalls == 0 ? new double[] { 0, 35, -35, 70, -70 }
-            : new double[] { 35 * side, -35 * side, 70 * side, -70 * side, 0 };
-        for (double leg : new double[] { Math.min(distance, LEG), Math.min(distance, LEG / 2) }) {
-            for (double degrees : angles) {
-                double angle = Math.toRadians(degrees);
-                double ux = (dx * Math.cos(angle) - dz * Math.sin(angle)) / distance;
-                double uz = (dx * Math.sin(angle) + dz * Math.cos(angle)) / distance;
-                double wx = posX + ux * leg;
-                double wz = posZ + uz * leg;
-                Game game = GameManager.getGame();
-                if (game != null) {
-                    wx = Math.max(game.getMinX() + 0.5, Math.min(game.getMaxX() + 0.5, wx));
-                    wz = Math.max(game.getMinZ() + 0.5, Math.min(game.getMaxZ() + 0.5, wz));
-                }
-                int wy = worldObj.getTopSolidOrLiquidBlock(MathHelper.floor_double(wx), MathHelper.floor_double(wz));
-                if (pathTo(wx, wy, wz)) {
-                    return;
-                }
-            }
-        }
-        getMoveHelper().setMoveTo(posX + dx / distance * 4, posY, posZ + dz / distance * 4, SPEED);
-    }
-
-    /**
-     * Where to head for now on the way to x, z: past one leg away, or with a wall in between, the next waypoint of a
-     * route planned around what is in the way; close by, or with no route, x, z itself. Null when it got to an enemy
-     * wall its route goes through and set about breaking it instead.
-     */
-    private double[] nextWaypoint(double x, double z) {
-        Game game = GameManager.getGame();
-        if (distanceTo(x, z) <= LEG && (game == null || !wallBetween(game, x, z))) {
-            route = null;
-            breachId = 0;
-            return new double[] { x, z };
-        }
-        if (route != null && game != null && game.getLastBuildingId() > routeBuildingId) {
-            if (Routes.isCut(game, teamId, posX, posZ, route, routeBuildingId)) {
-                // Something went up across the way since it was planned.
-                route = null;
-            }
-            routeBuildingId = game.getLastBuildingId();
-        }
-        if (route == null || Math.abs(routeX - x) > 3 || Math.abs(routeZ - z) > 3) {
-            route = null;
-            breachId = 0;
-            if (game != null && (planning == null || !planning.leadsTo(x, z))) {
-                planning = Routes.request(worldObj, game, teamId, mayBreach(), posX, posZ, x, z);
-                routeBuildingId = game.getLastBuildingId();
-            }
-            // Until the route is ready, or when no way was found, straight at it; with none found, asked again next
-            // time.
-            return new double[] { x, z };
-        }
-        while (!route.isEmpty() && distanceTo(route.get(0)[0], route.get(0)[1]) < 3) {
-            route.remove(0);
-        }
-        if (route.isEmpty() && breachId != 0) {
-            return breakThrough(game) ? null : new double[] { x, z };
-        }
-        return route.isEmpty() ? new double[] { x, z } : route.get(0);
-    }
-
-    /**
-     * Takes the route asked for once its search is done, and has the unit set out on it now rather than at its next
-     * look at the way.
-     */
-    private void takePlannedRoute() {
-        if (planning == null || !planning.isDone()) {
-            return;
-        }
-        Routes.Route found = planning.getRoute();
-        if (found != null) {
-            route = found.waypoints;
-            breachId = found.breach;
-            routeX = planning.toX;
-            routeZ = planning.toZ;
-            planTicks = 0;
-            getNavigator().clearPathEntity();
-        }
-        planning = null;
-    }
-
-    /**
-     * Whether a wall or gate it cannot go through stands on the straight line from the unit to x, z, so that the
-     * vanilla pathfinder, which looks only a short way ahead, would walk it into the wall.
-     */
-    private boolean wallBetween(Game game, double x, double z) {
-        Team own = team();
-        int minX = MathHelper.floor_double(Math.min(posX, x));
-        int minZ = MathHelper.floor_double(Math.min(posZ, z));
-        int sizeX = MathHelper.floor_double(Math.max(posX, x)) - minX + 1;
-        int sizeZ = MathHelper.floor_double(Math.max(posZ, z)) - minZ + 1;
-        double distance = distanceTo(x, z);
-        int steps = (int) Math.ceil(distance * 2);
-        for (Building building : game.getBuildings()) {
-            if (!building.type.isWall() || !building.overlaps(minX, minZ, sizeX, sizeZ, 0)
-                || building.covers(posX, posZ, 0)
-                || building.covers(x, z, 0)) {
-                continue;
-            }
-            Team owner = game.getTeam(building.team);
-            if (building.type == BuildingType.GATE && own != null && owner != null && !game.areEnemies(own, owner)) {
-                continue;
-            }
-            for (int i = 1; i < steps; i++) {
-                if (building.covers(posX + (x - posX) * i / steps, posZ + (z - posZ) * i / steps, 0)) {
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Whether the computer may have it break through an enemy wall in its way: one of its fighters on an attack, but
-     * not one on guard, which keeps near its post.
-     */
-    private boolean mayBreach() {
-        return aiControlled && kind.fights()
-            && !isWorker()
-            && !defending
-            && (attackMove || order == Order.ATTACK || order == Order.ATTACK_BUILDING);
-    }
-
-    /**
-     * At the enemy wall its route goes through: attacks the wall, to go back to what it was doing once it is down.
-     * False when the wall is gone meanwhile, and the way is planned again.
-     */
-    private boolean breakThrough(Game game) {
-        Building wall = game == null ? null : game.getBuilding(breachId);
-        breachId = 0;
-        route = null;
-        Team own = team();
-        Team owner = wall == null ? null : game.getTeam(wall.team);
-        if (wall == null || own == null || owner == null || !game.areEnemies(own, owner)) {
-            return false;
-        }
-        // Already breaking a wall, it goes back to what it was doing before that one.
-        if (breakingId == 0 || order != Order.ATTACK_BUILDING || buildingId != breakingId) {
-            resumeOrder = order;
-            resumeBuildingId = buildingId;
-            resumeTarget = target;
-            resumeTargetId = targetId;
-        }
-        breakingId = wall.id;
-        order = Order.ATTACK_BUILDING;
-        buildingId = wall.id;
-        target = null;
-        targetId = null;
-        startOrder();
-        WarOfTheGods.LOG.debug("{} breaks through {} in its way", getLabel(), wall.describe(game));
-        return true;
-    }
-
-    /** The wall it broke through is down: back to the order it had before. */
-    private void resumeAfterBreach() {
-        breakingId = 0;
-        order = resumeOrder == null ? Order.IDLE : resumeOrder;
-        buildingId = resumeBuildingId;
-        target = resumeTarget;
-        targetId = resumeTargetId;
-        resumeOrder = null;
-        resumeTarget = null;
-        resumeTargetId = null;
-        if (order == Order.IDLE) {
-            nextAttack();
-            return;
-        }
-        startOrder();
-    }
-
-    /**
-     * Every two seconds, whether a unit that is trying to get somewhere got anywhere, whatever it has been ordered
-     * meanwhile. Stuck in water, as in a river with banks it cannot climb, it is put on dry land; stuck on land, it
-     * gets one hop out to open ground, and another only once it has got going again.
-     */
-    private void watchStuck() {
-        if (++stuckTicks < 40) {
-            return;
-        }
-        stuckTicks = 0;
-        boolean tried = triedToMove;
-        triedToMove = false;
-        double moved = distanceTo(stuckX, stuckZ);
-        stuckX = posX;
-        stuckZ = posZ;
-        if (!tried || moved >= 1.5 || order == Order.IDLE) {
-            stuckChecks = 0;
-            return;
-        }
-        stuckChecks++;
-        if (isInWater() ? stuckChecks % 2 == 0 : stuckChecks == 2) {
-            route = null;
-            planTicks = 0;
-            rescue();
-        }
-    }
-
-    /** Checks every two seconds that the unit got somewhere; returns false once it has been stuck too long. */
-    private boolean madeProgress() {
-        if (++progressTicks < 40) {
-            return true;
-        }
-        progressTicks = 0;
-        double moved = distanceTo(progressX, progressZ);
-        progressX = posX;
-        progressZ = posZ;
-        if (moved >= 1.5) {
-            stalls = 0;
-            return true;
-        }
-        stalls++;
-        planTicks = 0;
-        route = null;
-        getNavigator().clearPathEntity();
-        if (stalls == 2 && !kind.flies()) {
-            // Stuck in a hole, on a ledge or in a corner of a building: a hop out to open ground, as in Millenaire.
-            rescue();
-        }
-        return stalls < MAX_STALLS;
     }
 
     /**
@@ -2983,14 +1721,14 @@ public class EntityUnit extends EntityCreature {
                     }
                     for (int dy = 3; dy >= -12; dy--) {
                         int y = y0 + dy;
-                        if (standable(x, y, z)) {
+                        if (navigation.standable(x, y, z)) {
                             getNavigator().clearPathEntity();
                             setPositionAndUpdate(x + 0.5, y, z + 0.5);
                             stalls = 0;
                             progressX = posX;
                             progressZ = posZ;
-                            stuckX = posX;
-                            stuckZ = posZ;
+                            navigation.stuckX = posX;
+                            navigation.stuckZ = posZ;
                             return true;
                         }
                     }
@@ -3000,83 +1738,20 @@ public class EntityUnit extends EntityCreature {
         return false;
     }
 
-    /** Whether the unit stands on leaves, up a tree. */
-    private boolean onLeaves() {
-        return onGround && worldObj
-            .getBlock(MathHelper.floor_double(posX), MathHelper.floor_double(posY - 0.2), MathHelper.floor_double(posZ))
-            .getMaterial() == Material.leaves;
-    }
-
-    /**
-     * Whether a unit can stand with its feet at x, y, z: solid ground under it that is not leaves, two free blocks,
-     * no water.
-     */
-    private boolean standable(int x, int y, int z) {
-        Material ground = worldObj.getBlock(x, y - 1, z)
-            .getMaterial();
-        Material feet = worldObj.getBlock(x, y, z)
-            .getMaterial();
-        Material head = worldObj.getBlock(x, y + 1, z)
-            .getMaterial();
-        return ground.isSolid() && ground != Material.leaves
-            && !feet.blocksMovement()
-            && !feet.isLiquid()
-            && !head.blocksMovement()
-            && !head.isLiquid();
-    }
-
-    /** A short path to a spot by the vanilla pathfinder, timed for /rts perf; false when none was found. */
-    private boolean pathTo(double x, double y, double z) {
-        long start = Perf.start();
-        boolean found = getNavigator().tryMoveToXYZ(x, y, z, SPEED);
-        Perf.end(Perf.Section.SHORT_PATHS, start);
-        return found;
-    }
-
-    /** A short path to an entity by the vanilla pathfinder, timed for /rts perf; false when none was found. */
-    private boolean pathTo(Entity entity) {
-        long start = Perf.start();
-        boolean found = getNavigator().tryMoveToEntityLiving(entity, SPEED);
-        Perf.end(Perf.Section.SHORT_PATHS, start);
-        return found;
-    }
-
-    private double distanceTo(double x, double z) {
+    double distanceTo(double x, double z) {
         double dx = x - posX;
         double dz = z - posZ;
         return Math.sqrt(dx * dx + dz * dz);
     }
 
-    // ---------------------------------------------------------------- flight
-
-    /** How high over the ground, trees and roofs included, fliers keep, and how fast they fly, in blocks a tick. */
-    private static final double FLY_HEIGHT = 5;
-    private static final double FLY_SPEED = 0.3;
-    /** How much faster updrafts make them. */
-    private static final double UPDRAFT_SPEED = 1.25;
-    /** How close to what it fights, across the ground, an aviansie warrior comes down to fight it on foot. */
-    private static final double LAND_RANGE = 6;
     /** How high over the ground a flier is out of reach of blows. */
     private static final double AIRBORNE = 2.5;
-    /** What the first blow after a dive adds, Kilisa's more, and how long after landing it has to land. */
-    private static final int DIVE_BONUS = 4;
-    private static final int KILISA_DIVE_BONUS = 6;
-    private static final int DIVE_TICKS = 60;
-    /** How often Kree'arra beats his wings, how far that throws enemies round him, and how hard it hits them. */
-    private static final int WING_BEAT_TICKS = 300;
-    private static final double WING_BEAT_RANGE = 6;
-    private static final double WING_BEAT_PUSH = 1.2;
-    private static final float WING_BEAT_DAMAGE = 3;
-    /** What Kree'arra's shots add while one of his lieutenants lives. */
-    private static final int LIEUTENANT_BONUS = 3;
 
     /** Where a flier is flying to, made when first asked for. */
-    private FlightNavigator flight;
+    FlightNavigator flight;
     /** Whether it comes down this tick to fight on foot, decided afresh each tick by what it fights. */
-    private boolean landing;
-    private boolean wasAirborne;
-    private int diveTicks;
-    private int wingTicks = WING_BEAT_TICKS;
+    boolean landing;
+    int diveTicks;
 
     /** Whether it is an aviansie or one of Armadyl's heroes, which fly; a client goes by the kind it is watched as. */
     private boolean flying() {
@@ -3119,7 +1794,7 @@ public class EntityUnit extends EntityCreature {
             motionY *= 0.91;
             motionZ *= 0.91;
         } else {
-            fly();
+            wings.fly();
         }
         fallDistance = 0;
         // Its wings beat as legs would walk.
@@ -3131,110 +1806,6 @@ public class EntityUnit extends EntityCreature {
         limbSwing += limbSwingAmount;
     }
 
-    /**
-     * A tick of flight: toward where it is going, keeping {@link #FLY_HEIGHT} over the ground under it and just
-     * ahead, or down to the ground when it lands to fight; up over anything it flies into.
-     */
-    private void fly() {
-        Team team = team();
-        double speed = FLY_SPEED * (team != null && team.has(Upgrade.UPDRAFTS) ? UPDRAFT_SPEED : 1);
-        double[] goal = flight == null ? null : flight.goal();
-        double wantX = 0;
-        double wantZ = 0;
-        if (goal != null) {
-            Game game = GameManager.getGame();
-            if (game != null) {
-                goal[0] = Math.max(game.getMinX() + 0.5, Math.min(game.getMaxX() + 0.5, goal[0]));
-                goal[1] = Math.max(game.getMinZ() + 0.5, Math.min(game.getMaxZ() + 0.5, goal[1]));
-            }
-            double dx = goal[0] - posX;
-            double dz = goal[1] - posZ;
-            double distance = Math.sqrt(dx * dx + dz * dz);
-            if (distance < 0.5) {
-                flight.arrived();
-            } else {
-                double step = Math.min(speed, distance);
-                wantX = dx / distance * step;
-                wantZ = dz / distance * step;
-                rotationYaw = (float) (Math.atan2(dz, dx) * 180 / Math.PI) - 90;
-                renderYawOffset = rotationYaw;
-            }
-        }
-        // Half its way each tick toward the speed it wants, so knockback and gusts still throw it about.
-        motionX = motionX * 0.5 + wantX * 0.5;
-        motionZ = motionZ * 0.5 + wantZ * 0.5;
-        if (landing) {
-            motionY = onGround ? 0 : -FLY_SPEED;
-        } else {
-            int x = MathHelper.floor_double(posX);
-            int z = MathHelper.floor_double(posZ);
-            double ground = Math.max(
-                worldObj.getHeightValue(x, z),
-                worldObj.getHeightValue(
-                    MathHelper.floor_double(posX + wantX * 8),
-                    MathHelper.floor_double(posZ + wantZ * 8)));
-            motionY = Math.max(-FLY_SPEED, Math.min(FLY_SPEED, (ground + FLY_HEIGHT - posY) * 0.2));
-            if (isCollidedHorizontally) {
-                motionY = FLY_SPEED;
-            }
-        }
-        moveEntity(motionX, motionY, motionZ);
-        boolean airborne = isAirborne();
-        if (wasAirborne && !airborne && landing) {
-            // Down on the enemy from above: the first blow lands harder.
-            diveTicks = DIVE_TICKS;
-        }
-        wasAirborne = airborne;
-    }
-
-    /** Whether one of Kree'arra's lieutenants lives on his team: Flight Kilisa, Wingman Skree or Flockleader Geerin. */
-    private boolean lieutenantLives() {
-        for (EntityUnit unit : Units.get()
-            .getLoaded()) {
-            if (unit.teamId != null && unit.teamId.equals(teamId)
-                && (unit.kind == UnitKind.KILISA || unit.kind == UnitKind.SKREE || unit.kind == UnitKind.GEERIN)
-                && unit.isEntityAlive()) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /** Every so often Kree'arra beats his wings and throws the enemies round him back, hurting them. */
-    private void tickWingBeat() {
-        if (--wingTicks > 0) {
-            return;
-        }
-        List<EntityLivingBase> thrown = new ArrayList<>();
-        for (Object object : worldObj.getEntitiesWithinAABB(
-            EntityLivingBase.class,
-            boundingBox.expand(WING_BEAT_RANGE, WING_BEAT_RANGE, WING_BEAT_RANGE))) {
-            EntityLivingBase other = (EntityLivingBase) object;
-            if (other != this && other.isEntityAlive()
-                && getDistanceToEntity(other) <= WING_BEAT_RANGE
-                && Units.get()
-                    .isEnemy(this, other)) {
-                thrown.add(other);
-            }
-        }
-        if (thrown.isEmpty()) {
-            // Not yet; he beats them once there is someone to throw.
-            wingTicks = 20;
-            return;
-        }
-        wingTicks = WING_BEAT_TICKS;
-        swingItem();
-        playSound("mob.enderdragon.wings", 1.5F, 0.8F);
-        for (EntityLivingBase other : thrown) {
-            double dx = other.posX - posX;
-            double dz = other.posZ - posZ;
-            double distance = Math.max(0.5, Math.sqrt(dx * dx + dz * dz));
-            other.attackEntityFrom(DamageSource.causeMobDamage(this), WING_BEAT_DAMAGE);
-            other.addVelocity(dx / distance * WING_BEAT_PUSH, 0.4, dz / distance * WING_BEAT_PUSH);
-            other.velocityChanged = true;
-        }
-    }
-
     // ---------------------------------------------------------------- combat
 
     @Override
@@ -3242,11 +1813,11 @@ public class EntityUnit extends EntityCreature {
         float damage = (float) getEntityAttribute(SharedMonsterAttributes.attackDamage).getAttributeValue();
         // A hobgoblin's spear goes into riders and centaurs twice as hard.
         if (kind.isSpearman() && victim instanceof EntityUnit && ((EntityUnit) victim).kind.isFast()) {
-            damage *= SPEAR_VS_RIDERS;
+            damage *= UnitFighting.SPEAR_VS_RIDERS;
         }
         damage += WarFavor.heroBonus(this);
         if (diveTicks > 0) {
-            damage += kind == UnitKind.KILISA ? KILISA_DIVE_BONUS : DIVE_BONUS;
+            damage += kind == UnitKind.KILISA ? UnitFighting.KILISA_DIVE_BONUS : UnitFighting.DIVE_BONUS;
             diveTicks = 0;
         }
         return victim.attackEntityFrom(DamageSource.causeMobDamage(this), damage);
@@ -3331,7 +1902,7 @@ public class EntityUnit extends EntityCreature {
             && attacker instanceof EntityLivingBase
             && attacker != this
             && (order == Order.IDLE || defending)) {
-            defend((EntityLivingBase) attacker, true);
+            fighting.defend((EntityLivingBase) attacker, true);
         }
         return hurt;
     }
