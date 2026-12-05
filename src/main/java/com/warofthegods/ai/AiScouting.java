@@ -288,7 +288,7 @@ final class AiScouting {
     }
 
     /** Where the enemy teams still in the game started, which every player knows from the team list. */
-    private static double[][] enemyBases(Game game, Team team) {
+    static double[][] enemyBases(Game game, Team team) {
         List<double[]> bases = new ArrayList<>();
         for (Team other : game.getTeams()) {
             int[] base = other.getBase();

@@ -30,6 +30,12 @@ final class AiCounts {
         return Math.sqrt(dx * dx + dz * dz);
     }
 
+    static double distance(double ax, double az, double bx, double bz) {
+        double dx = ax - bx;
+        double dz = az - bz;
+        return Math.sqrt(dx * dx + dz * dz);
+    }
+
     /** The team's buildings of the type, finished ones only or building sites too. */
     static int count(Game game, Team team, BuildingType type, boolean finishedOnly) {
         int count = 0;

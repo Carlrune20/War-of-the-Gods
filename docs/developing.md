@@ -66,7 +66,8 @@ The smoke test boots the server eight times. Each boot checks the previous one:
   temples, the stone circle and the lesser demon, the quarry and trading at a market.
 - **Boots 6 and 7** start a game on Forinthry and check that it comes back from the save as Forinthry.
 - **Boot 8** is a load test: two armies of a hundred units march on each other's bases on a 512 map and fight, and
-  `/rts perf` then prints where the tick time went. It fails only on errors; the numbers are for reading in the log.
+  `/rts perf` then prints where the tick time went. It runs twice, once on an attack move, where every unit finds its
+  own way, and once marching in formation (`/rts units march`), where only each army's leader does. It fails only on errors; the numbers are for reading in the log.
 
 Along the way, the web checks log in with a one-time link, serve the map's blocks, and stream live state over the
 WebSocket.

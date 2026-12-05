@@ -30,9 +30,9 @@ final class UnitNavigation {
     }
 
     /** Times in a row a unit may fail to make progress before it gives up on an order. */
-    private static final int MAX_STALLS = 6;
+    static final int MAX_STALLS = 6;
 
-    private static final double SPEED = 1.0;
+    static final double SPEED = 1.0;
 
     /**
      * A second watch on whether the unit gets anywhere, which no new order starts again: an attack move given every
@@ -356,7 +356,7 @@ final class UnitNavigation {
     boolean pathTo(double x, double y, double z) {
         long start = Perf.start();
         boolean found = unit.getNavigator()
-            .tryMoveToXYZ(x, y, z, SPEED);
+            .tryMoveToXYZ(x, y, z, SPEED * unit.pace);
         Perf.end(Perf.Section.SHORT_PATHS, start);
         return found;
     }

@@ -37,16 +37,18 @@ import cpw.mods.fml.common.gameevent.TickEvent;
  * repair damaged buildings once no enemy is at them, and spends what it has to spare on more barracks, towers and
  * houses. It puts storehouses by the forests and gold mines its workers gather far from home, walls its town between
  * its towers with a gate in each side, takes free settlements with more town centers and puts a barracks and a tower
- * by each, and marches its attacks in box or line formation as often as it lets them run.
+ * by each. Its fighters at home gather in a box between its town and the enemy, and its attacks set out as one army
+ * and march in box or line formation behind one leader, who finds the way for all of them.
  *
  * <p>
  * It fights over the map, not only at the enemy's town: it claims the gold mines on its side of the map and in the
  * middle with a storehouse and a tower, a few more each age, and sends an escort out with the workers; its attacks go
  * at the enemy buildings it has seen away from the enemy's main base, or, knowing of none, to hold the free gold mine
  * or settlement on the front between them, and only its fourth attack and every other one after go at the main base.
- * Fighters it has out stand where they are and take on enemy buildings near them, it sends the fighters nearest to any
- * of its buildings away from home that an enemy team comes at, and after its first attack it sends its fastest
- * fighters every so often to raid an enemy storehouse, farm or mine. It lays out a few buildings at once and, with
+ * Fighters it has out march in groups at enemy buildings near them, or home to join the next attack when too few are
+ * left to fight on, it sends a group of the fighters nearest to any of its buildings away from home that an enemy team
+ * comes at, and after its first attack it sends its fastest fighters now and then to raid an enemy storehouse, farm or
+ * mine. It lays out a few buildings at once and, with
  * resources to spare, keeps adding barracks, archery ranges, stables, towers, town centers and fortresses, spread over
  * its town centers and outposts.
  *
@@ -92,8 +94,8 @@ public final class AiPlayers {
     /** Blocks round a gold mine or settlement a team's building holds it within. */
     static final double CLAIM_RANGE = 32;
     /** Fighters in a raid, and fewest ticks between raids. */
-    static final int RAID_SIZE = 4;
-    static final int RAID_TICKS = 20 * 90;
+    static final int RAID_SIZE = 6;
+    static final int RAID_TICKS = 20 * 180;
     /** Blocks from where a raid is headed its raiders look for workers to kill, and most ticks a raid goes on. */
     static final double RAID_RANGE = 24;
     static final int RAID_MAX_TICKS = 20 * 120;
@@ -155,6 +157,11 @@ public final class AiPlayers {
         final List<Site> sites = new ArrayList<>();
         /** Where the marching army goes to hold the front, rather than at a building; null for a building. */
         double[] marchSpot;
+        /** Where the marching army was last sent; null when it is yet to be. */
+        double[] marchGoal;
+        /** The fighters at home it last sent to gather at the gathering spot, and when. */
+        final Set<EntityUnit> rallying = new HashSet<>();
+        int lastRally = -20 * 60;
         /** Whether the marching army, and whether its fighters out from home, may go at an enemy's main base. */
         boolean marchAssault;
         boolean assaulting;
@@ -329,6 +336,7 @@ public final class AiPlayers {
     private static void letGo(State state) {
         state.march.removeIf(EntityUnit::isCommanded);
         state.raiders.removeIf(EntityUnit::isCommanded);
+        state.rallying.removeIf(EntityUnit::isCommanded);
         state.summoners.removeIf(EntityUnit::isCommanded);
         state.scouts.keySet()
             .removeIf(EntityUnit::isCommanded);
