@@ -96,3 +96,19 @@ optionally `INIT_MEMORY`) instead of writing the flags yourself.
 - `web.renderBudgetMs`: lower this to spend less of each tick on drawing the map. A new map then fills in more slowly.
 - `mobs.maxMobs`: caps the zombies and skeletons on the whole map.
 - `web.enabled`: set to `false` if nobody uses the web map.
+
+## Performance
+
+`/rts perf` (op) shows where the server's tick time goes, in milliseconds a tick on average since the server started or
+since the last `/rts perf reset`. A tick has 50 ms; once the whole tick takes longer, the server falls behind. Reset
+during a busy moment, wait a minute, then run it again:
+
+```
+/rts perf reset
+/rts perf
+```
+
+The game world line covers everything the game's dimension does in a tick: blocks, every entity's movement and the
+tracking that sends them to players. Unit AI is part of it, and under unit AI are its long routes across the map, the
+short vanilla paths between their waypoints, and its looks for enemies to fight. The other lines are War of the Gods'
+own work once a tick. Send the output along with a report of the server lagging.

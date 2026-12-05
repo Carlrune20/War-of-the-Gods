@@ -18,6 +18,7 @@ Everyone can use `/rts`. Commands marked **(op)** need operator rights.
 | `/rts endgame` | (op) End the current game. |
 | `/rts finish [team]` | (op) Finish every building site at once. |
 | `/rts memory` | (op) Show the server's heap use (used, committed and maximum), how often and how long the garbage collector has run, and the current game's unit, building and tree counts. See [Memory](hosting.md#memory). |
+| `/rts perf [reset]` | (op) Show where the server's tick time goes: the whole tick, the game world, unit AI and its pathfinding and enemy searches, buildings, computer players, the web map and wild mobs, each in milliseconds a tick on average since the last reset. `reset` starts counting afresh. See [Performance](hosting.md#performance). |
 
 ## Teams and players
 

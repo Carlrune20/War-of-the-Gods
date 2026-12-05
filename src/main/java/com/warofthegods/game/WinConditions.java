@@ -35,6 +35,12 @@ public final class WinConditions {
 
     @SubscribeEvent
     public void onServerTick(TickEvent.ServerTickEvent event) {
+        long start = Perf.start();
+        tick(event);
+        Perf.end(Perf.Section.WIN, start);
+    }
+
+    private void tick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || ++ticks % INTERVAL != 0) {
             return;
         }

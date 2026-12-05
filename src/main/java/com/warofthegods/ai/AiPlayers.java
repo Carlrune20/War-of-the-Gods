@@ -27,6 +27,7 @@ import com.warofthegods.game.Game;
 import com.warofthegods.game.GameManager;
 import com.warofthegods.game.GoldMine;
 import com.warofthegods.game.Market;
+import com.warofthegods.game.Perf;
 import com.warofthegods.game.Resource;
 import com.warofthegods.game.SafeMode;
 import com.warofthegods.game.Settlement;
@@ -355,6 +356,12 @@ public final class AiPlayers {
 
     @SubscribeEvent
     public void onServerTick(TickEvent.ServerTickEvent event) {
+        long start = Perf.start();
+        tick(event);
+        Perf.end(Perf.Section.AI_PLAYERS, start);
+    }
+
+    private void tick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || ++ticks % SafeMode.stretch(THINK_TICKS) != 0) {
             return;
         }

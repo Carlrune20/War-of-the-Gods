@@ -36,6 +36,7 @@ import com.warofthegods.game.GameManager;
 import com.warofthegods.game.GameMap;
 import com.warofthegods.game.GoldMine;
 import com.warofthegods.game.Market;
+import com.warofthegods.game.Perf;
 import com.warofthegods.game.Resource;
 import com.warofthegods.game.Settlement;
 import com.warofthegods.game.Team;
@@ -93,6 +94,7 @@ public class CommandRts extends CommandBase {
         "reveal",
         "seeall",
         "memory",
+        "perf",
         "web");
     private static final List<String> TEAM_SUBCOMMANDS = Arrays
         .asList("list", "create", "remove", "color", "faction", "join", "leave", "auto", "base");
@@ -110,7 +112,7 @@ public class CommandRts extends CommandBase {
     @Override
     public String getCommandUsage(ICommandSender sender) {
         return "/rts <help|info|newgame|quickgame|endgame|spawn|surrender|team|ally|unally|resources|units|buildings|build|wall|bridge|gate|train|damage"
-            + "|upgrade|research|trade|chop|mine|finish|ai|reveal|seeall|memory|web>";
+            + "|upgrade|research|trade|chop|mine|finish|ai|reveal|seeall|memory|perf|web>";
     }
 
     /** Everyone may run /rts; subcommands that change the game check for op themselves. */
@@ -232,6 +234,9 @@ public class CommandRts extends CommandBase {
                 break;
             case "memory":
                 memory(sender);
+                break;
+            case "perf":
+                perf(sender, rest);
                 break;
             case "web":
                 web(sender, rest);
@@ -1684,6 +1689,20 @@ public class CommandRts extends CommandBase {
     }
 
     /** For testing: lifts the fog of war for everyone, or brings it back. */
+    /** Shows where the server's tick time has gone since the last reset; with reset, starts counting afresh. */
+    private void perf(ICommandSender sender, String[] args) {
+        requireOp(sender);
+        if (args.length > 0 && args[0].equalsIgnoreCase("reset")) {
+            Perf.reset();
+            send(sender, "Tick timings reset");
+            return;
+        }
+        send(sender, EnumChatFormatting.GOLD + "Server tick time");
+        for (String line : Perf.report()) {
+            send(sender, line);
+        }
+    }
+
     /**
      * Shows how full the server's memory is and how much time the garbage collector has spent, with how big the
      * current game is, so ops can judge whether to change the heap size or the map settings.

@@ -52,7 +52,7 @@ CI runs on every push and pull request to `master` or `main`, and can be started
 3. builds the mod
 4. boots a dedicated server and runs the smoke test, `.github/scripts/server-smoke-test.sh`
 
-The smoke test boots the server seven times. Each boot checks the previous one:
+The smoke test boots the server eight times. Each boot checks the previous one:
 
 - **Boot 1** sets up a game with `/rts` and saves it.
 - **Boot 2** checks the game and its map came back from the save intact, then starts a new game to check that numbering
@@ -65,6 +65,8 @@ The smoke test boots the server seven times. Each boot checks the previous one:
 - **Boot 5** has the computer play a team. It checks the knights' fortresses, the archery range and stables, the gods'
   temples, the stone circle and the lesser demon, the quarry and trading at a market.
 - **Boots 6 and 7** start a game on Forinthry and check that it comes back from the save as Forinthry.
+- **Boot 8** is a load test: two armies of a hundred units march on each other's bases on a 512 map and fight, and
+  `/rts perf` then prints where the tick time went. It fails only on errors; the numbers are for reading in the log.
 
 Along the way, the web checks log in with a one-time link, serve the map's blocks, and stream live state over the
 WebSocket.

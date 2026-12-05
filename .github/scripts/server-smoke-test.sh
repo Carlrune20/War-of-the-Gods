@@ -9,7 +9,8 @@
 # town center gets a countdown and a team with neither town center nor workers is defeated, leaving a winner. The
 # fifth has the computer play a team, and checks the knights' fortresses, the archery range and stables, and the
 # gods' temples, the stone circle and the lesser demon. Every game also gets the Silverlight shrine. The sixth and
-# seventh start a game on Forinthry and reload it.
+# seventh start a game on Forinthry and reload it. The eighth is a load test: two armies of a hundred fight, and
+# /rts perf shows where the tick time went.
 set -uo pipefail
 
 TIMEOUT="${SERVER_TIMEOUT:-600}"
@@ -671,6 +672,8 @@ wait_for_log "The computer plays on team " 30
 echo "rts ai" >&3
 sleep 2
 echo "ok: the lobby started a new game with the computer on Blue"
+echo "rts perf" >&3
+wait_for_log "Vanilla's mean tick time" 30
 stop_server
 cat "$WEB_LOG"
 if grep -qE 'This crash report has been saved|Encountered an unexpected exception' "$WEB_LOG"; then
@@ -693,5 +696,51 @@ boot boot-7-forinthry-reload "rts info
 stop"
 expect boot-7-forinthry-reload.log "Map: 256x256 from -128,-128 to 127,127, Forinthry"
 echo "ok: the Forinthry game came back from the save"
+
+# Boot 8: a load test. Two armies of a hundred march at each other's bases across a 512 map and fight; /rts perf then
+# shows where the tick time went. It fails only on errors; the numbers are for reading in the log.
+WEB_LOG=boot-8-load.log
+rm -f run/web-input
+mkfifo run/web-input
+echo "=== Booting server: boot-8-load"
+timeout "$TIMEOUT" ./gradlew runServer < run/web-input > "$WEB_LOG" 2>&1 &
+server_pid=$!
+exec 3> run/web-input
+wait_for_log "Done (" "$TIMEOUT"
+echo "rts quickgame 2 512 9001" >&3
+wait_for_log "has started on a 512x512 map with 2 teams" 120
+for team in red blue; do
+    for kind in soldier soldier archer archer; do
+        echo "rts units spawn $team 25 $kind" >&3
+    done
+done
+wait_for_log "Spawned 25 units for Blue" 60
+sleep 2
+red_at=$(grep -oE "Spawned [0-9]+ units for Red at -?[0-9]+,-?[0-9]+" "$WEB_LOG" | head -1 | grep -oE -- "-?[0-9]+,-?[0-9]+$")
+blue_at=$(grep -oE "Spawned [0-9]+ units for Blue at -?[0-9]+,-?[0-9]+" "$WEB_LOG" | head -1 | grep -oE -- "-?[0-9]+,-?[0-9]+$")
+[ -n "$red_at" ] && [ -n "$blue_at" ] || web_fail "boot-8-load: no spawn points for the armies"
+echo "rts units attackmove red ${blue_at%,*} ${blue_at#*,}" >&3
+echo "rts units attackmove blue ${red_at%,*} ${red_at#*,}" >&3
+wait_for_log "on an attack move to" 30
+sleep 10
+echo "rts perf reset" >&3
+sleep 60
+echo "rts perf" >&3
+wait_for_log "Vanilla's mean tick time" 30
+sleep 1
+echo "rts memory" >&3
+sleep 2
+stop_server
+echo "=== Tick time under load"
+sed -n '/Server tick time/,/Vanilla.s mean tick time/p' "$WEB_LOG"
+if grep -qE 'This crash report has been saved|Encountered an unexpected exception' "$WEB_LOG"; then
+    cat "$WEB_LOG"
+    fail "boot-8-load: server crashed"
+fi
+if grep -q "Couldn't process command" "$WEB_LOG"; then
+    cat "$WEB_LOG"
+    fail "boot-8-load: a command threw an exception"
+fi
+echo "ok: the load test ran"
 
 echo "Server smoke test passed"
