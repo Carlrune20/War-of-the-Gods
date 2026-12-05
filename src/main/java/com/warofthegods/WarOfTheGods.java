@@ -44,6 +44,7 @@ import com.warofthegods.unit.EntityWildMob;
 import com.warofthegods.unit.Ground;
 import com.warofthegods.unit.Hunting;
 import com.warofthegods.unit.Justice;
+import com.warofthegods.unit.LeaderFights;
 import com.warofthegods.unit.Mobs;
 import com.warofthegods.unit.PlayerPrayers;
 import com.warofthegods.unit.UnitCommands;
@@ -193,6 +194,7 @@ public class WarOfTheGods {
             .register(units);
         ForgeChunkManager.setForcedChunkLoadingCallback(this, units.chunkLoadingCallback());
         MinecraftForge.EVENT_BUS.register(new Combat());
+        MinecraftForge.EVENT_BUS.register(new LeaderFights());
         MinecraftForge.EVENT_BUS.register(new Ground.Events());
         MinecraftForge.EVENT_BUS.register(silverlight);
         MinecraftForge.EVENT_BUS.register(darkBow);
