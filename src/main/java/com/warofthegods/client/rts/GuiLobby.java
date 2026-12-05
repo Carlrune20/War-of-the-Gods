@@ -117,11 +117,18 @@ public final class GuiLobby extends GuiScreen {
         return Math.min(width - 16, 470);
     }
 
-    /** Left edge of the second settings row and each of its parts: units, then the two alliance presets. */
+    /**
+     * Left edge of the second settings row and each of its parts: units, the two alliance presets, then deathmatch.
+     */
     private int[] secondRowAt() {
-        int total = 96 + 12 + 84 + 6 + 84;
+        int total = 96 + 12 + 84 + 6 + 84 + 6 + 92;
         int x = Math.max(4, (width - total) / 2);
-        return new int[] { x, x + 108, x + 198 };
+        return new int[] { x, x + 108, x + 198, x + 288 };
+    }
+
+    private static boolean deathmatch(JsonObject lobby) {
+        return lobby.has("deathmatch") && lobby.get("deathmatch")
+            .getAsBoolean();
     }
 
     private int rowsTop() {
@@ -202,6 +209,12 @@ public final class GuiLobby extends GuiScreen {
             addButton(second[0] + 76, sy, 20, "+", () -> stepUnits(unitChoices, units, 1));
             addButton(second[1], sy, 84, "No alliances", () -> alliancePreset("none"));
             addButton(second[2], sy, 84, "Players vs AI", () -> alliancePreset("players-vs-ai"));
+            boolean deathmatch = deathmatch(lobby);
+            addButton(second[3], sy, 92, deathmatch ? "Deathmatch: on" : "Deathmatch: off", () -> {
+                JsonObject body = new JsonObject();
+                body.addProperty("deathmatch", !deathmatch);
+                send("lobby.settings", body);
+            });
         }
 
         JsonArray teams = lobby.getAsJsonArray("teams");
@@ -492,7 +505,12 @@ public final class GuiLobby extends GuiScreen {
             fontRendererObj.drawStringWithShadow("Size: " + size + "x" + size, at[1], y, 0xFFFFFF);
             fontRendererObj.drawStringWithShadow("Teams: " + teamCount, at[2], y, 0xFFFFFF);
             fontRendererObj.drawStringWithShadow("Seed: " + (seed.isEmpty() ? "random" : seed), at[3], y, 0xFFFFFF);
-            drawCenteredString(fontRendererObj, "Up to " + units + " units per team", width / 2, 56, 0xFFFFFF);
+            drawCenteredString(
+                fontRendererObj,
+                "Up to " + units + " units per team" + (deathmatch(lobby) ? ", deathmatch: infinite resources" : ""),
+                width / 2,
+                56,
+                0xFFFFFF);
         }
 
         JsonArray teams = lobby.getAsJsonArray("teams");

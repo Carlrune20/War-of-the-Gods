@@ -32,7 +32,8 @@ import com.warofthegods.game.WinConditions;
 import com.warofthegods.world.GameWorld;
 
 /**
- * /rts info, newgame and lobby, quickgame, endgame, spawn and surrender: starting, ending and looking at games.
+ * /rts info, newgame and lobby, quickgame, endgame, deathmatch, spawn and surrender: starting, ending and looking at
+ * games.
  */
 final class RtsGameCommands {
 
@@ -58,6 +59,9 @@ final class RtsGameCommands {
         send(sender, "World: dimension " + GameWorld.dimensionId() + ", seed " + game.getSeed());
         int[] spawn = GameWorld.findSpawn(GameWorld.getWorld(), game);
         send(sender, "Spawn: " + spawn[0] + "," + spawn[1] + "," + spawn[2]);
+        if (game.isInfiniteResources()) {
+            send(sender, "Deathmatch: every team has infinite resources");
+        }
         teamList(sender);
         for (Team team : game.getTeams()) {
             if (team.isDefeated()) {
@@ -178,6 +182,33 @@ final class RtsGameCommands {
         GameManager.autoAssign(game);
         announceTeams(game);
         GameWorld.sendAllToGame(game);
+    }
+
+    /**
+     * Turns deathmatch on or off, or flips it with no argument: while it is on every team, the computer's too, has
+     * infinite resources, so nothing costs anything.
+     */
+    static void deathmatch(ICommandSender sender, String[] args) {
+        requireOp(sender);
+        Game game = requireGame();
+        boolean on;
+        if (args.length == 0) {
+            on = !game.isInfiniteResources();
+        } else if ("on".equalsIgnoreCase(args[0])) {
+            on = true;
+        } else if ("off".equalsIgnoreCase(args[0])) {
+            on = false;
+        } else {
+            throw new WrongUsageException("/rts deathmatch [on|off]");
+        }
+        if (on == game.isInfiniteResources()) {
+            send(sender, "Deathmatch is " + (on ? "on" : "off") + " already");
+            return;
+        }
+        game.setInfiniteResources(on);
+        broadcast(
+            on ? "Deathmatch! Every team now has infinite resources."
+                : "Deathmatch is over: every team is back to the resources it had.");
     }
 
     static void endGame(ICommandSender sender) {
