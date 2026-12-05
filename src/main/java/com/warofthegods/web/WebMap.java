@@ -22,7 +22,9 @@ import com.google.gson.JsonPrimitive;
 import com.warofthegods.Config;
 import com.warofthegods.WarOfTheGods;
 import com.warofthegods.building.Buildings;
+import com.warofthegods.building.Research;
 import com.warofthegods.building.Schematic;
+import com.warofthegods.building.Towers;
 import com.warofthegods.game.Building;
 import com.warofthegods.game.BuildingType;
 import com.warofthegods.game.Faction;
@@ -624,7 +626,7 @@ public final class WebMap {
                 json.addProperty("rallyX", round(rally[0]));
                 json.addProperty("rallyZ", round(rally[1]));
             }
-            int range = building.isComplete() ? Buildings.rangeOf(game.getTeam(building.team), building) : 0;
+            int range = building.isComplete() ? Towers.rangeOf(game.getTeam(building.team), building) : 0;
             if (range > 0) {
                 json.addProperty("range", range);
             }
@@ -632,7 +634,7 @@ public final class WebMap {
                 json.addProperty("research", building.getResearch());
                 json.addProperty(
                     "researched",
-                    round(Math.min(1, building.getResearchTicks() / (double) Buildings.researchTicks(building))));
+                    round(Math.min(1, building.getResearchTicks() / (double) Research.researchTicks(building))));
             }
             if (!building.isComplete()) {
                 json.addProperty("built", Math.round(building.getBuildProgress() * 100) / 100.0);

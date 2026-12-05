@@ -98,7 +98,7 @@ public final class BuildingCommands {
             return;
         }
         Game game = GameManager.getGame();
-        String problem = Buildings.levelUpProblem(game, building);
+        String problem = Research.levelUpProblem(game, building);
         if (problem != null) {
             request.replyError(problem);
             return;
@@ -125,7 +125,7 @@ public final class BuildingCommands {
             request.replyError("There is no such upgrade");
             return;
         }
-        String problem = Buildings.researchProblem(GameManager.getGame(), building, upgrade);
+        String problem = Research.researchProblem(GameManager.getGame(), building, upgrade);
         if (problem != null) {
             request.replyError(problem);
             return;
@@ -323,7 +323,8 @@ public final class BuildingCommands {
             return;
         }
         Game game = GameManager.getGame();
-        Buildings.WallPlan plan = Buildings.get()
+        Walls.WallPlan plan = Buildings.get()
+            .walls()
             .planWall(
                 game,
                 GameWorld.getWorld(),
@@ -336,11 +337,12 @@ public final class BuildingCommands {
             request.replyError(plan.problem);
             return;
         }
-        if (!team.spend(Buildings.wallCost(plan.pieces.size()))) {
+        if (!team.spend(Walls.wallCost(plan.pieces.size()))) {
             request.replyError("Not enough gold for " + plan.pieces.size() + " pieces of wall");
             return;
         }
         List<Building> sites = Buildings.get()
+            .walls()
             .startWall(game, team, plan);
         boolean queue = UnitCommands.boolField(request.body, "queue");
         for (int i = 0; i < sites.size(); i++) {
@@ -375,7 +377,8 @@ public final class BuildingCommands {
             return;
         }
         Game game = GameManager.getGame();
-        Buildings.BridgePlan plan = Buildings.get()
+        BridgePlanner.BridgePlan plan = Buildings.get()
+            .bridges()
             .planBridge(
                 game,
                 GameWorld.getWorld(),
@@ -388,11 +391,12 @@ public final class BuildingCommands {
             request.replyError(plan.problem);
             return;
         }
-        if (!team.spend(Buildings.bridgeCost(plan.pieces.size()))) {
+        if (!team.spend(BridgePlanner.bridgeCost(plan.pieces.size()))) {
             request.replyError("Not enough wood for a bridge " + plan.pieces.size() + " blocks long");
             return;
         }
         List<Building> sites = Buildings.get()
+            .bridges()
             .startBridge(game, team, plan);
         boolean queue = UnitCommands.boolField(request.body, "queue");
         for (int i = 0; i < sites.size(); i++) {
@@ -410,7 +414,7 @@ public final class BuildingCommands {
         if (building == null) {
             return;
         }
-        String problem = Buildings.gateProblem(building);
+        String problem = Walls.gateProblem(building);
         if (problem != null) {
             request.replyError(problem);
             return;
@@ -420,6 +424,7 @@ public final class BuildingCommands {
             return;
         }
         Building gate = Buildings.get()
+            .walls()
             .makeGate(GameManager.getGame(), GameWorld.getWorld(), building);
         JsonObject reply = WebJson.message("buildings.gated");
         reply.addProperty("building", gate.id);
@@ -653,7 +658,7 @@ public final class BuildingCommands {
             return;
         }
         // Horses are not units, and need no room.
-        int room = kind.isAnimal() ? count : Buildings.room(game, team);
+        int room = kind.isAnimal() ? count : Training.room(game, team);
         if (room <= 0) {
             request.replyError(
                 game.getPopulationCap(team) < game.getUnitsPerTeam() ? "Build more houses to train more units"
