@@ -394,6 +394,10 @@ public class EntityUnit extends EntityCreature {
     private List<double[]> route;
     private double routeX = Double.NaN;
     private double routeZ = Double.NaN;
+    /** The route asked for and being searched, or null. */
+    private Routes.Request planning;
+    /** The newest building when the route was planned, by id: one laid out since across the route has it plan again. */
+    private int routeBuildingId;
     /** The enemy wall the route ends at, to break through, by building id; 0 for none. */
     private int breachId;
     /**
@@ -1668,6 +1672,7 @@ public class EntityUnit extends EntityCreature {
             buriedTicks = 0;
             rescue();
         }
+        takePlannedRoute();
         tickOrder();
         if (!kind.flies()) {
             watchStuck();
@@ -2767,17 +2772,23 @@ public class EntityUnit extends EntityCreature {
             breachId = 0;
             return new double[] { x, z };
         }
-        if (route == null || Math.abs(routeX - x) > 3 || Math.abs(routeZ - z) > 3) {
-            Routes.Route found = game == null ? null
-                : Routes.plan(worldObj, game, teamId, mayBreach(), posX, posZ, x, z);
-            route = found == null ? null : found.waypoints;
-            breachId = found == null ? 0 : found.breach;
-            routeX = x;
-            routeZ = z;
-            if (route == null) {
-                // No time to plan this tick, or no way found: straight at it, and plan again next time.
-                return new double[] { x, z };
+        if (route != null && game != null && game.getLastBuildingId() > routeBuildingId) {
+            if (Routes.isCut(game, teamId, posX, posZ, route, routeBuildingId)) {
+                // Something went up across the way since it was planned.
+                route = null;
             }
+            routeBuildingId = game.getLastBuildingId();
+        }
+        if (route == null || Math.abs(routeX - x) > 3 || Math.abs(routeZ - z) > 3) {
+            route = null;
+            breachId = 0;
+            if (game != null && (planning == null || !planning.leadsTo(x, z))) {
+                planning = Routes.request(worldObj, game, teamId, mayBreach(), posX, posZ, x, z);
+                routeBuildingId = game.getLastBuildingId();
+            }
+            // Until the route is ready, or when no way was found, straight at it; with none found, asked again next
+            // time.
+            return new double[] { x, z };
         }
         while (!route.isEmpty() && distanceTo(route.get(0)[0], route.get(0)[1]) < 3) {
             route.remove(0);
@@ -2786,6 +2797,26 @@ public class EntityUnit extends EntityCreature {
             return breakThrough(game) ? null : new double[] { x, z };
         }
         return route.isEmpty() ? new double[] { x, z } : route.get(0);
+    }
+
+    /**
+     * Takes the route asked for once its search is done, and has the unit set out on it now rather than at its next
+     * look at the way.
+     */
+    private void takePlannedRoute() {
+        if (planning == null || !planning.isDone()) {
+            return;
+        }
+        Routes.Route found = planning.getRoute();
+        if (found != null) {
+            route = found.waypoints;
+            breachId = found.breach;
+            routeX = planning.toX;
+            routeZ = planning.toZ;
+            planTicks = 0;
+            getNavigator().clearPathEntity();
+        }
+        planning = null;
     }
 
     /**
