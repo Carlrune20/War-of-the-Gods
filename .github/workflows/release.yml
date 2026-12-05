@@ -65,6 +65,12 @@ jobs:
           # The mod jar, not the -dev, -sources or -api jars built next to it.
           jar=$(ls build/libs/*"$TAG".jar)
           [ "$(echo "$jar" | wc -l)" = 1 ] || { ls build/libs; echo "::error::Expected one mod jar for $TAG"; exit 1; }
+          # A release made on GitHub (Releases > Draft a new release) already exists when its tag's push runs this,
+          # so it only gets the files; its notes and settings are left as they were written there.
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$jar" build/shaderpack/WarOfTheGods.zip --clobber
+            exit 0
+          fi
           prerelease=()
           [[ "$TAG" == *-* ]] && prerelease=(--prerelease)
           gh release create "$TAG" "$jar" build/shaderpack/WarOfTheGods.zip \
