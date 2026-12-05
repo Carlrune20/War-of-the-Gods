@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
@@ -242,6 +243,13 @@ final class AiEconomy {
         if (type == null) {
             return;
         }
+        // Not straight back where the enemy just knocked down a site of the type, nor where its fighters stand.
+        AiSiteMemory.Memory memory = state.siteMemory;
+        if (memory.waiting(type, state.now)) {
+            return;
+        }
+        memory.turnedDown = false;
+        Predicate<Buildings.Plan> safe = candidate -> AiSiteMemory.safe(game, team, memory, state.now, candidate);
         Buildings.Plan plan;
         if (type == BuildingType.QUARRY) {
             // Dug into the middle of the mined out mine nearest home, not round the town center.
@@ -249,16 +257,20 @@ final class AiEconomy {
             plan = mine == null ? null
                 : Buildings.get()
                     .plan(game, world, type, (int) mine.getCenterX(), (int) mine.getCenterZ(), 0, team.getFaction());
-            plan = plan == null || plan.problem != null ? null : plan;
+            plan = plan == null || plan.problem != null || !safe.test(plan) ? null : plan;
         } else {
             plan = near == null ? Buildings.get()
-                .findSpot(game, world, team, type) : spotNear(game, world, team, type, near[0], near[1]);
+                .findSpot(game, world, team, type, safe) : spotNear(game, world, team, type, near[0], near[1], safe);
         }
         if (plan == null && spread) {
             plan = Buildings.get()
-                .findSpot(game, world, team, type);
+                .findSpot(game, world, team, type, safe);
         }
-        if (plan == null && type.isFortress()) {
+        if (plan == null && memory.turnedDown) {
+            // Room enough, but none of it safe now: it looks again in a while rather than giving the type up.
+            memory.waitUntil.put(type, state.now + AiSiteMemory.LOST_TYPE_TICKS);
+            WarOfTheGods.LOG.info("AI {} found no safe spot for {} yet", team.getName(), type.displayName);
+        } else if (plan == null && type.isFortress()) {
             state.noFortressSpot = true;
             WarOfTheGods.LOG.info("AI {} found no spot for {}", team.getName(), type.displayName);
         } else if (plan == null && Arrays.asList(godsBuildings(team))
@@ -276,6 +288,7 @@ final class AiEconomy {
             type.isFortress() || type == BuildingType.TOWN_HALL ? FORTRESS_BUILDERS : 2);
         Units.get()
             .orderBuild(builders, site);
+        AiSiteMemory.track(memory, site);
         WarOfTheGods.LOG
             .info("AI {} laid out {} with {} workers", team.getName(), site.describe(game), builders.size());
         if (!economyOnly && site.distanceTo(hall.getCenterX(), hall.getCenterZ()) > AiPlayers.HOME_RANGE) {
@@ -622,7 +635,7 @@ final class AiEconomy {
 
     /** The nearest spot round x, z a building of the type fits, a few blocks out and further; or null. */
     private static Buildings.Plan spotNear(Game game, WorldServer world, Team team, BuildingType type, double x,
-        double z) {
+        double z, Predicate<Buildings.Plan> allowed) {
         for (int ring = 8; ring <= OUTPOST_RANGE; ring += 3) {
             for (int step = 0; step < 16; step++) {
                 double angle = 2 * Math.PI * step / 16;
@@ -635,7 +648,7 @@ final class AiEconomy {
                         (int) Math.round(z + Math.sin(angle) * ring),
                         step / 4,
                         team.getFaction());
-                if (plan.problem == null) {
+                if (plan.problem == null && allowed.test(plan)) {
                     return plan;
                 }
             }
