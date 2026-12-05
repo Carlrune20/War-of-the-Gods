@@ -96,7 +96,8 @@ git tag -a 0.10.0-beta -m "0.10.0-beta"
 git push origin 0.10.0-beta
 ```
 
-A tag can also be made on GitHub from Releases > Draft a new release, by typing a new tag there. Either way, pushing the
+A tag can also be made on GitHub from Releases > Draft a new release, by typing a new tag there and clicking
+**Generate release notes**; the workflow then adds the jar and shader pack to that release. Either way, pushing the
 tag runs `.github/workflows/release.yml`, which checks the tag is a version, builds the mod at the tag and publishes a GitHub Release with the jar,
 the shader pack and a changelog made from the pull requests merged since the previous tag. Releases with `-beta` are
 marked as pre-releases. Pull requests labelled `feature` or `enhancement`, or `bug` or `fix`, get their own headings in
