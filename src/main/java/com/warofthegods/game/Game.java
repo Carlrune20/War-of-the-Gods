@@ -64,6 +64,8 @@ public class Game {
     private boolean over;
     /** Whether everyone sees the whole map all the time, with no fog of war, for testing. */
     private boolean seeAll;
+    /** Deathmatch: whether every team has infinite resources, so nothing costs anything. */
+    private boolean infiniteResources;
     /** Ids of the teams that won, once the game is over; empty if nobody did. */
     private final List<String> winners = new ArrayList<>();
     private Runnable changeListener = () -> {};
@@ -441,6 +443,19 @@ public class Game {
         changed();
     }
 
+    /**
+     * Whether the game is a deathmatch: every team, the computer's too, has infinite resources, so nothing costs
+     * anything. What the teams had before is kept, and comes back if it is turned off.
+     */
+    public boolean isInfiniteResources() {
+        return infiniteResources;
+    }
+
+    public void setInfiniteResources(boolean infiniteResources) {
+        this.infiniteResources = infiniteResources;
+        changed();
+    }
+
     /** The teams that won, once the game is over; empty if nobody did or it is not over. */
     public List<Team> getWinners() {
         List<Team> result = new ArrayList<>();
@@ -815,6 +830,7 @@ public class Game {
         tag.setBoolean("bridgesPlaced", bridgesPlaced);
         tag.setBoolean("over", over);
         tag.setBoolean("seeAll", seeAll);
+        tag.setBoolean("infiniteResources", infiniteResources);
         NBTTagList winnerList = new NBTTagList();
         for (String id : winners) {
             winnerList.appendTag(new NBTTagString(id));
@@ -899,6 +915,7 @@ public class Game {
         game.bridgesPlaced = tag.getBoolean("bridgesPlaced");
         game.over = tag.getBoolean("over");
         game.seeAll = tag.getBoolean("seeAll");
+        game.infiniteResources = tag.getBoolean("infiniteResources");
         NBTTagList winnerList = tag.getTagList("winners", 8);
         for (int i = 0; i < winnerList.tagCount(); i++) {
             game.winners.add(winnerList.getStringTagAt(i));

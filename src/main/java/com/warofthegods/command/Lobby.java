@@ -33,7 +33,7 @@ import com.warofthegods.world.GameWorld;
 
 /**
  * The new game lobby. An op opens it, which ends the running game; everyone online then sees it. Ops pick the map, its
- * size and seed, how many units a team may have, how many teams there are, which god each team follows, whether the
+ * size and seed, how many units a team may have, whether it is a deathmatch, how many teams there are, which god each team follows, whether the
  * computer plays on it and which teams are allied. Teams
  * are numbered, and players pick their own; ops can move anyone. The game starts once every player
  * online has clicked ready. Players still on no team then go on the team with the fewest players, the computer
@@ -43,9 +43,10 @@ import com.warofthegods.world.GameWorld;
  *   {type: "lobby.get"}                                the lobby, as a "lobby" message
  *   {type: "lobby.open"}                               (ops) end the game and open the lobby
  *   {type: "lobby.close"}                              (ops) close the lobby without starting a game
- *   {type: "lobby.settings", map?, size?, seed?, teams?, units?}
- *                                                      (ops) change the map, its size, its seed, the team count or
- *                                                      the most units a team may have
+ *   {type: "lobby.settings", map?, size?, seed?, teams?, units?, deathmatch?}
+ *                                                      (ops) change the map, its size, its seed, the team count,
+ *                                                      the most units a team may have, or whether it is a
+ *                                                      deathmatch, where every team has infinite resources
  *   {type: "lobby.team", team, faction?, ai?, alliance?} (ops) change a team's god, whether the computer plays on it,
  *                                                      or its alliance: 0 for none, or 1 to 4; teams in the same
  *                                                      alliance start the game allied
@@ -94,6 +95,8 @@ public final class Lobby {
     /** The seed as typed; blank for a random one. */
     private String seed = "";
     private int units = Config.unitsPerTeam;
+    /** Whether the game starts as a deathmatch: every team, the computer's too, with infinite resources. */
+    private boolean deathmatch;
     private final List<Slot> slots = new ArrayList<>();
     private final Set<UUID> ready = new HashSet<>();
 
@@ -138,6 +141,7 @@ public final class Lobby {
         if (previous != null) {
             lobby.size = previous.getSize();
             lobby.units = previous.getUnitsPerTeam();
+            lobby.deathmatch = previous.isInfiniteResources();
             for (Team team : previous.getTeams()) {
                 if (lobby.slots.size() >= MAX_TEAMS) {
                     break;
@@ -335,6 +339,10 @@ public final class Lobby {
                 return;
             }
             lobby.units = units;
+        }
+        if (body.has("deathmatch")) {
+            lobby.deathmatch = body.get("deathmatch")
+                .getAsBoolean();
         }
         if (body.has("teams")) {
             int teams = Math.max(
@@ -587,6 +595,9 @@ public final class Lobby {
         long gameSeed = seed.isEmpty() ? new Random().nextLong() : RtsGameCommands.parseSeed(seed);
         close();
         Game game = GameManager.newGame(size, teams, gameSeed, units, GameMap.byId(map));
+        if (deathmatch) {
+            game.setInfiniteResources(true);
+        }
         CommandRts.broadcast(
             "Game #" + game.getNumber()
                 + " has started on "
@@ -600,7 +611,8 @@ public final class Lobby {
                 + (teams.size() == 1 ? " team" : " teams")
                 + " of up to "
                 + units
-                + " units.");
+                + " units"
+                + (deathmatch ? ". Deathmatch: every team has infinite resources." : "."));
         CommandRts.announceTeams(game);
         for (Team[] pair : game.getAlliances()) {
             CommandRts.broadcast(
@@ -706,6 +718,7 @@ public final class Lobby {
             unitChoices.add(new JsonPrimitive(each));
         }
         message.add("unitChoices", unitChoices);
+        message.addProperty("deathmatch", deathmatch);
         JsonArray teams = new JsonArray();
         Set<UUID> placed = new HashSet<>();
         for (Slot slot : slots) {

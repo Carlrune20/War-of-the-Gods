@@ -31,6 +31,7 @@ public class CommandRts extends CommandBase {
         "newgame",
         "quickgame",
         "endgame",
+        "deathmatch",
         "spawn",
         "surrender",
         "team",
@@ -74,7 +75,7 @@ public class CommandRts extends CommandBase {
 
     @Override
     public String getCommandUsage(ICommandSender sender) {
-        return "/rts <help|info|newgame|quickgame|endgame|spawn|surrender|team|ally|unally|resources|units|buildings|build|wall|bridge|gate|train|damage"
+        return "/rts <help|info|newgame|quickgame|endgame|deathmatch|spawn|surrender|team|ally|unally|resources|units|buildings|build|wall|bridge|gate|train|damage"
             + "|upgrade|research|trade|chop|mine|finish|ai|reveal|seeall|memory|perf|web>";
     }
 
@@ -195,6 +196,10 @@ public class CommandRts extends CommandBase {
             case "seeall":
                 RtsTeamCommands.seeAll(sender, rest);
                 break;
+            case "deathmatch":
+            case "infinite":
+                RtsGameCommands.deathmatch(sender, rest);
+                break;
             case "memory":
                 RtsServerCommands.memory(sender);
                 break;
@@ -293,6 +298,10 @@ public class CommandRts extends CommandBase {
             "/rts reveal [team|all] [off] - show a team the whole map, as though explored, or black it out again"
                 + " (op)");
         send(sender, "/rts seeall [on|off] - lift the fog of war for everyone, so all of the map shows always (op)");
+        send(
+            sender,
+            "/rts deathmatch [on|off] - give every team, the computer's too, infinite resources, or take them away"
+                + " (op)");
         send(sender, "/rts web - get a link to the live web map");
         send(sender, "/rts web <player> - send a player a web map link (op)");
         send(sender, "/rts web observer - get a link that views the map without a team (op)");
@@ -462,6 +471,8 @@ public class CommandRts extends CommandBase {
                 }
                 return args.length == 3 ? getListOfStringsMatchingLastWord(args, "off") : null;
             case "seeall":
+            case "deathmatch":
+            case "infinite":
                 return args.length == 2 ? getListOfStringsMatchingLastWord(args, "on", "off") : null;
             case "ally":
             case "unally":

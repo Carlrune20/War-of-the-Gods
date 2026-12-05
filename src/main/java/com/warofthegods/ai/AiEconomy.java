@@ -924,7 +924,8 @@ final class AiEconomy {
      * fairly for it; short of food or wood with gold to spare, it buys some, while the price is not too steep.
      */
     static void trade(Game game, Team team, State state, Building hall) {
-        if (state.now - state.lastTrade < AiPlayers.TRADE_TICKS
+        // In a deathmatch there is nothing to trade for.
+        if (team.hasInfiniteResources() || state.now - state.lastTrade < AiPlayers.TRADE_TICKS
             || AiCounts.count(game, team, BuildingType.MARKET, true) == 0) {
             return;
         }

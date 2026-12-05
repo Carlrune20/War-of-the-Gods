@@ -260,7 +260,24 @@ public class Team {
         return members.remove(player) != null;
     }
 
+    /** What a team seems to hold of each resource while the game is a deathmatch; favor shows its most instead. */
+    public static final long INFINITE_AMOUNT = 999_999;
+
+    /** Whether the team has infinite resources, as in a deathmatch: nothing it buys costs it anything. */
+    public boolean hasInfiniteResources() {
+        return game.isInfiniteResources();
+    }
+
+    /** How much of the resource the team has; in a deathmatch, always plenty. */
     public long getResource(Resource resource) {
+        if (hasInfiniteResources()) {
+            return resource == Resource.FAVOR ? Math.max(Config.maxFavor, resources.get(resource)) : INFINITE_AMOUNT;
+        }
+        return resources.get(resource);
+    }
+
+    /** How much of the resource the team really holds, as saved, whatever a deathmatch makes it seem. */
+    long storedResource(Resource resource) {
         return resources.get(resource);
     }
 
@@ -274,7 +291,7 @@ public class Team {
     }
 
     public void addResource(Resource resource, long amount) {
-        setResource(resource, getResource(resource) + amount);
+        setResource(resource, storedResource(resource) + amount);
     }
 
     public boolean canAfford(Map<Resource, Long> cost) {
@@ -290,6 +307,9 @@ public class Team {
     public boolean spend(Map<Resource, Long> cost) {
         if (!canAfford(cost)) {
             return false;
+        }
+        if (hasInfiniteResources()) {
+            return true;
         }
         for (Map.Entry<Resource, Long> entry : cost.entrySet()) {
             resources.put(entry.getKey(), getResource(entry.getKey()) - entry.getValue());
@@ -334,8 +354,10 @@ public class Team {
         if (getResource(Resource.GOLD) < cost) {
             return false;
         }
-        resources.put(Resource.GOLD, getResource(Resource.GOLD) - cost);
-        addResource(good, Config.marketLot);
+        if (!hasInfiniteResources()) {
+            resources.put(Resource.GOLD, storedResource(Resource.GOLD) - cost);
+            addResource(good, Config.marketLot);
+        }
         marketPrices.put(good, Market.afterBuy(marketPrices.get(good)));
         return true;
     }
@@ -349,8 +371,10 @@ public class Team {
             return false;
         }
         long gain = marketSellGain(good);
-        resources.put(good, getResource(good) - Config.marketLot);
-        addResource(Resource.GOLD, gain);
+        if (!hasInfiniteResources()) {
+            resources.put(good, storedResource(good) - Config.marketLot);
+            addResource(Resource.GOLD, gain);
+        }
         marketPrices.put(good, Market.afterSell(marketPrices.get(good)));
         return true;
     }
@@ -430,7 +454,7 @@ public class Team {
 
         NBTTagCompound resourceTag = new NBTTagCompound();
         for (Resource resource : Resource.values()) {
-            resourceTag.setLong(resource.id, getResource(resource));
+            resourceTag.setLong(resource.id, storedResource(resource));
         }
         tag.setTag("resources", resourceTag);
         if (base != null) {

@@ -175,7 +175,8 @@ public final class BuildingCommands {
             reply = WebJson.message("buildings.cancelled");
             reply.addProperty("unit", kind.id);
         }
-        if (refund != null) {
+        // In a deathmatch nothing was taken for it, so nothing comes back.
+        if (refund != null && !team.hasInfiniteResources()) {
             for (Map.Entry<Resource, Long> entry : refund.entrySet()) {
                 team.addResource(entry.getKey(), entry.getValue());
             }
