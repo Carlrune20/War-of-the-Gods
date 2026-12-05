@@ -3,6 +3,7 @@
 - [Building and running](#building-and-running)
 - [Tests](#tests)
 - [Continuous integration](#continuous-integration)
+- [Versions and releases](#versions-and-releases)
 - [Generated assets](#generated-assets)
 - [Editing models in Blockbench](#editing-models-in-blockbench)
 
@@ -71,6 +72,35 @@ The smoke test boots the server eight times. Each boot checks the previous one:
 
 Along the way, the web checks log in with a one-time link, serve the map's blocks, and stream live state over the
 WebSocket.
+
+## Versions and releases
+
+The mod is in beta. Versions follow [Semantic Versioning](https://semver.org), `MAJOR.MINOR.PATCH`, and 1.0.0 is the
+first full release. Until then every version ends in `-beta`, starting at `0.9.0-beta`.
+
+- **MINOR** goes up for new features, such as a new unit, building, faction or command: `0.9.0-beta` to `0.10.0-beta`.
+- **PATCH** goes up for a release with only fixes: `0.9.0-beta` to `0.9.1-beta`.
+- **MAJOR** goes to 1 for the full release, `1.0.0`, which drops `-beta`. After that, MAJOR goes up for changes that
+  break existing worlds or configs.
+
+The version comes from git tags; nothing in the source needs editing. On a tagged commit the jar is
+`warofthegods-0.9.0-beta.jar` and the mod reports `0.9.0-beta`. Builds after the tag add the branch, the number of
+commits since the tag and the commit, such as `0.9.0-beta-main.4+1a2b3c4`, so a test jar is never mistaken for a
+release.
+
+To make a release, tag the commit on `main` and push the tag:
+
+```
+git checkout main && git pull
+git tag -a 0.10.0-beta -m "0.10.0-beta"
+git push origin 0.10.0-beta
+```
+
+A tag can also be made on GitHub from Releases > Draft a new release, by typing a new tag there. Either way, pushing the
+tag runs `.github/workflows/release.yml`, which checks the tag is a version, builds the mod at the tag and publishes a GitHub Release with the jar,
+the shader pack and a changelog made from the pull requests merged since the previous tag. Releases with `-beta` are
+marked as pre-releases. Pull requests labelled `feature` or `enhancement`, or `bug` or `fix`, get their own headings in
+the changelog (`.github/release.yml`); the rest go under Changes.
 
 ## Generated assets
 

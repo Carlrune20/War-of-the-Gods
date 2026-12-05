@@ -1,0 +1,71 @@
+name: Release
+
+# Pushing a version tag (such as 0.9.0-beta) builds the mod at that tag and publishes a GitHub Release with the jar,
+# the shader pack and a changelog made from the pull requests merged since the previous tag. See
+# docs/developing.md#versions-and-releases.
+on:
+  push:
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+'
+      - '[0-9]+.[0-9]+.[0-9]+-*'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - name: Check the tag is a version
+        run: |
+          if ! [[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta)?$ ]]; then
+            echo "::error::Tag '$TAG' is not MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH-beta"
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDKs
+        uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: |
+            8
+            17
+            21
+            25
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Set up the workspace
+        run: ./gradlew --stacktrace setupCIWorkspace
+
+      - name: Build models from their Blockbench files
+        run: |
+          python3 -m pip install --quiet --break-system-packages pillow numpy
+          python3 tools/models/blockbench.py import
+          python3 tools/textures/eyes.py
+
+      # VERSION pins the jar's name and the version in mcmod.info to the tag, even if a step above touched a file.
+      - name: Build
+        run: VERSION="$TAG" ./gradlew --stacktrace build
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The mod jar, not the -dev, -sources or -api jars built next to it.
+          jar=$(ls build/libs/*"$TAG".jar)
+          [ "$(echo "$jar" | wc -l)" = 1 ] || { ls build/libs; echo "::error::Expected one mod jar for $TAG"; exit 1; }
+          prerelease=()
+          [[ "$TAG" == *-* ]] && prerelease=(--prerelease)
+          gh release create "$TAG" "$jar" build/shaderpack/WarOfTheGods.zip \
+            --title "War of the Gods $TAG" --generate-notes --verify-tag "${prerelease[@]}"
