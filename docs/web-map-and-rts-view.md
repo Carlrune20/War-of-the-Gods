@@ -80,7 +80,7 @@ out on a large map it draws a lot of blocks, which older phones may find slow.
 | Right-click a player of your team, such as yourself | The selected units follow them, keeping the formation they were in, with a block of space between you and the front row. |
 | All / Clear / Esc | Select all your units, or none. |
 | Right-click the ground | Send the selected units there, in the formation picked on the bar. |
-| Formation / Stance | With warriors or archers selected: how they line up where they are sent (box, line, wedge), and how they fight on their own (aggressive, defensive, hold, passive). See [Orders and combat](orders-and-combat.md). |
+| Formation / Stance | With warriors or archers selected: how they line up where they are sent (box, line, wedge, and Spread to toggle them standing twice as far apart), and how they fight on their own (aggressive, defensive, hold, passive). See [Orders and combat](orders-and-combat.md). |
 | Right-click an enemy unit, player or building, or any mob | Attack it (workers stay out of it). Shift-right-click more enemies to have them attacked one after another. |
 | Right-drag, with warriors or archers selected | A red box: every enemy unit and player in it (or with none, the hostile mobs) is attacked. The enemies are shared out by their health, so a strong one draws more attackers than a weak one, and every one draws at least one while there are units enough. Each unit then goes on to the rest, nearest first. Shift adds them after the enemies already ordered. Ctrl and a right drag still turns the view. |
 | Space, or Attack move on the bar, then click the ground | With warriors or archers selected: they go there and fight any enemy or enemy building they meet on the way, going on once it is down. |

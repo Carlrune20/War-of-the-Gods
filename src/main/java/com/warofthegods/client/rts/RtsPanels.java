@@ -1076,6 +1076,12 @@ final class RtsPanels {
         }
         actions.add(
             button(
+                (gui.client.spread ? "» " : "") + "Spread",
+                "Toggle: they stand twice as far apart in their box, line or wedge",
+                shift -> gui.client.spread = !gui.client.spread,
+                true));
+        actions.add(
+            button(
                 (gui.client.attackMoving ? "» " : "") + "Attack move (Space)",
                 "Then click where to go: they fight any enemy they meet on the way",
                 shift -> gui.startAttackMove(),
