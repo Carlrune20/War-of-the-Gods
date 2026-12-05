@@ -178,6 +178,8 @@ public final class AiPlayers {
         final Map<EntityUnit, Integer> fled = new HashMap<>();
         /** The attacks on the team since its last look. */
         List<AttackAlerts.Attack> attacks = new ArrayList<>();
+        /** Its building sites, and where and of what type the enemy knocked them down lately. */
+        final AiSiteMemory.Memory siteMemory = new AiSiteMemory.Memory();
     }
 
     /** A gold mine with gold left or a free settlement: what the teams contest. */
@@ -239,6 +241,7 @@ public final class AiPlayers {
         }
         state.attacks = AttackAlerts.get()
             .take(team);
+        AiSiteMemory.update(game, team, state.siteMemory, state.now);
         if (team.isAiEconomy()) {
             runEconomy(game, world, team, state, hall);
             return;

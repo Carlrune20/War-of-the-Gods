@@ -8,6 +8,7 @@ import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockLog;
@@ -584,6 +585,14 @@ public final class Buildings {
 
     /** Looks around the team's town hall for a spot a building of the type fits, nearest first; null if none. */
     public Plan findSpot(Game game, WorldServer world, Team team, BuildingType type) {
+        return findSpot(game, world, team, type, plan -> true);
+    }
+
+    /**
+     * As {@link #findSpot(Game, WorldServer, Team, BuildingType)}, passing over spots the filter turns down, such as
+     * where the computer player's last site was knocked down.
+     */
+    public Plan findSpot(Game game, WorldServer world, Team team, BuildingType type, Predicate<Plan> allowed) {
         Building hall = game.getTownHall(team);
         int[] base = team.getBase();
         if (hall == null && base == null) {
@@ -603,8 +612,9 @@ public final class Buildings {
                     bestDistance = dx * dx + dz * dz;
                 }
             }
-            return best == null ? null
+            Plan plan = best == null ? null
                 : plan(game, world, type, (int) best.getCenterX(), (int) best.getCenterZ(), best.rotation);
+            return plan == null || !allowed.test(plan) ? null : plan;
         }
         if (type == BuildingType.QUARRY) {
             // The nearest mined out mine with no quarry on it.
@@ -618,7 +628,9 @@ public final class Buildings {
                     bestDistance = dx * dx + dz * dz;
                 }
             }
-            return best == null ? null : plan(game, world, type, (int) best.getCenterX(), (int) best.getCenterZ(), 0);
+            Plan plan = best == null ? null
+                : plan(game, world, type, (int) best.getCenterX(), (int) best.getCenterZ(), 0);
+            return plan == null || !allowed.test(plan) ? null : plan;
         }
         // Start far enough out that it clears the town hall with room to walk around it.
         Schematic schematic = schematic(type);
@@ -632,7 +644,7 @@ public final class Buildings {
                 int x = cx + (int) Math.round(Math.cos(angle) * ring);
                 int z = cz + (int) Math.round(Math.sin(angle) * ring);
                 Plan plan = plan(game, world, type, x, z, step / 4, team.getFaction());
-                if (plan.problem == null) {
+                if (plan.problem == null && allowed.test(plan)) {
                     return plan;
                 }
             }
