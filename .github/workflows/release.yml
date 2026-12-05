@@ -1,16 +1,22 @@
 name: Release
 
-# Pushing a version tag (such as 0.9.0-beta) builds the mod at that tag and publishes a GitHub Release with the jar,
-# the shader pack and a changelog made from the pull requests merged since the previous tag. See
+# Pushing a version tag (such as v0.9.0-beta) builds the mod at that tag and publishes a GitHub Release with the jar,
+# the shader pack and a changelog made from the pull requests merged since the previous tag. It can also be run by hand
+# from Actions > Release > Run workflow for a tag that already exists, to (re)attach the files to its release. See
 # docs/developing.md#versions-and-releases.
 on:
   push:
     tags:
-      - '[0-9]+.[0-9]+.[0-9]+'
-      - '[0-9]+.[0-9]+.[0-9]+-*'
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+-*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag to build and release, such as v0.9.0-beta
+        required: true
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ inputs.tag || github.ref_name }}
 
 jobs:
   release:
@@ -18,19 +24,22 @@ jobs:
     permissions:
       contents: write
     env:
-      TAG: ${{ github.ref_name }}
+      TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - name: Check the tag is a version
         run: |
-          if ! [[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta)?$ ]]; then
-            echo "::error::Tag '$TAG' is not MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH-beta"
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta)?$ ]]; then
+            echo "::error::Tag '$TAG' is not vMAJOR.MINOR.PATCH or vMAJOR.MINOR.PATCH-beta"
             exit 1
           fi
+          # The mod's version is the tag without its v: tag v0.9.0-beta is version 0.9.0-beta.
+          echo "MOD_VERSION=${TAG#v}" >> "$GITHUB_ENV"
 
       - name: Checkout
         uses: actions/checkout@v5
         with:
           fetch-depth: 0
+          ref: refs/tags/${{ env.TAG }}
 
       - name: Set up JDKs
         uses: actions/setup-java@v5
@@ -56,15 +65,15 @@ jobs:
 
       # VERSION pins the jar's name and the version in mcmod.info to the tag, even if a step above touched a file.
       - name: Build
-        run: VERSION="$TAG" ./gradlew --stacktrace build
+        run: VERSION="$MOD_VERSION" ./gradlew --stacktrace build
 
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           # The mod jar, not the -dev, -sources or -api jars built next to it.
-          jar=$(ls build/libs/*"$TAG".jar)
-          [ "$(echo "$jar" | wc -l)" = 1 ] || { ls build/libs; echo "::error::Expected one mod jar for $TAG"; exit 1; }
+          jar=$(ls build/libs/*"$MOD_VERSION".jar)
+          [ "$(echo "$jar" | wc -l)" = 1 ] || { ls build/libs; echo "::error::Expected one mod jar for $MOD_VERSION"; exit 1; }
           # A release made on GitHub (Releases > Draft a new release) already exists when its tag's push runs this,
           # so it only gets the files; its notes and settings are left as they were written there.
           if gh release view "$TAG" > /dev/null 2>&1; then
@@ -74,4 +83,4 @@ jobs:
           prerelease=()
           [[ "$TAG" == *-* ]] && prerelease=(--prerelease)
           gh release create "$TAG" "$jar" build/shaderpack/WarOfTheGods.zip \
-            --title "War of the Gods $TAG" --generate-notes --verify-tag "${prerelease[@]}"
+            --title "War of the Gods $MOD_VERSION" --generate-notes --verify-tag "${prerelease[@]}"
