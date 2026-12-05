@@ -5,9 +5,14 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
 
+import com.warofthegods.WarOfTheGods;
 import com.warofthegods.game.Building;
 import com.warofthegods.game.BuildingType;
 import com.warofthegods.game.Game;
@@ -32,13 +37,24 @@ import com.warofthegods.world.Misthalin;
  * A unit that may break through walls is routed through an enemy wall only when no way round it, through a gap or
  * one of its own gates, is found within {@link #BREACH_DETOUR} blocks further; its route then ends at the wall, which
  * it knocks down before going on.
+ *
+ * <p>
+ * Searches run on worker threads, so they cost the server thread next to nothing: a unit asks for a route with
+ * {@link #request}, which takes a snapshot of what the search needs to know of the game on the server thread, and
+ * heads straight for its goal until the route is ready, usually a tick or two later. The ground itself is read from
+ * {@link Ground}, which the workers may read at the same time as the world changes.
  */
 public final class Routes {
 
     /** Most blocks one search may look at. */
     private static final int MAX_NODES = 40000;
-    /** Most searches per server tick, across all units. */
-    private static final int SEARCHES_PER_TICK = 3;
+    /** Threads searching: one, or two where the machine has cores to spare beside the server thread. */
+    private static final int WORKERS = Math.max(
+        1,
+        Math.min(
+            2,
+            Runtime.getRuntime()
+                .availableProcessors() - 1));
     /** How far apart waypoints may be. */
     private static final int WAYPOINT_SPACING = 16;
     /** Blocks around the straight line from start to goal a search may stray into. */
@@ -61,26 +77,26 @@ public final class Routes {
     private static final int[][] STEPS = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { 1, -1 }, { -1, 1 },
         { -1, -1 } };
 
-    private static long searchTick = -1;
-    private static int searches;
+    /** Most searches waiting or running at once; past that a unit is turned down, and asks again later. */
+    private static final int MOST_PENDING = 32;
+    private static final AtomicInteger pending = new AtomicInteger();
+
+    private static final ExecutorService POOL = Executors.newFixedThreadPool(WORKERS, task -> {
+        Thread thread = new Thread(task, "War of the Gods routes");
+        thread.setDaemon(true);
+        thread.setPriority(Thread.NORM_PRIORITY - 1);
+        return thread;
+    });
 
     private Routes() {}
 
     /**
-     * Waypoints from x0, z0 to x1, z1 (the goal last), as {x, z} block centres; null when there is no time for a
-     * search this tick or no way was found, in which case the unit heads straight for the goal as before.
+     * Waypoints from x0, z0 to x1, z1 (the goal last), as {x, z} block centres, for a unit of no team, which goes
+     * through no gates; null when no way was found. Searched there and then, on the server thread.
      */
-    public static List<double[]> find(World world, Game game, double fromX, double fromZ, double toX, double toZ) {
-        return find(world, game, null, fromX, fromZ, toX, toZ);
-    }
-
-    /**
-     * Waypoints for a unit of a team, which may go through the gates of its own team and its allies; null for no
-     * team, which goes through none.
-     */
-    public static List<double[]> find(World world, Game game, String team, double fromX, double fromZ, double toX,
+    public static List<double[]> find(WorldServer world, Game game, double fromX, double fromZ, double toX,
         double toZ) {
-        Route route = plan(world, game, team, false, fromX, fromZ, toX, toZ);
+        Route route = search(Snapshot.take(world, game, null, false), fromX, fromZ, toX, toZ);
         return route == null ? null : route.waypoints;
     }
 
@@ -96,36 +112,126 @@ public final class Routes {
         }
     }
 
-    /**
-     * A route for a unit of a team; with breach, one that may end at an enemy wall to break through where going round
-     * it is too far or there is no way round. Null when there is no time for a search this tick or no way was found.
-     */
-    public static Route plan(World world, Game game, String team, boolean breach, double fromX, double fromZ,
-        double toX, double toZ) {
-        long tick = world.getTotalWorldTime();
-        if (tick != searchTick) {
-            searchTick = tick;
-            searches = 0;
+    /** A route asked for, being searched on a worker thread until it is done. */
+    public static final class Request {
+
+        /** Where the route was asked to go. */
+        public final double toX;
+        public final double toZ;
+        private volatile boolean done;
+        private volatile Route route;
+
+        Request(double toX, double toZ) {
+            this.toX = toX;
+            this.toZ = toZ;
         }
-        if (++searches > SEARCHES_PER_TICK) {
-            Perf.addRefused();
-            return null;
+
+        /** Whether the search has finished, found a way or not. */
+        public boolean isDone() {
+            return done;
         }
-        long start = Perf.start();
-        Route route = search(world, game, team, breach, fromX, fromZ, toX, toZ);
-        Perf.end(Perf.Section.ROUTES, start);
-        return route;
+
+        /** The route found, once done; null when no way was found. */
+        public Route getRoute() {
+            return route;
+        }
+
+        /** Whether it was asked for a route to within a few blocks of x, z. */
+        public boolean leadsTo(double x, double z) {
+            return Math.abs(toX - x) <= 3 && Math.abs(toZ - z) <= 3;
+        }
     }
 
-    private static Route search(World world, Game game, String team, boolean breach, double fromX, double fromZ,
+    /**
+     * Asks for a route for a unit of a team, which may go through the gates of its own team and its allies; with
+     * breach, one that may end at an enemy wall to break through where going round it is too far or there is no way
+     * round. Server thread only; the search itself runs on a worker thread.
+     */
+    public static Request request(World world, Game game, String team, boolean breach, double fromX, double fromZ,
         double toX, double toZ) {
-        Path direct = new Search(world, game, team, breach, floor(fromX), floor(fromZ), floor(toX), floor(toZ)).run();
+        long start = Perf.start();
+        Request request = new Request(toX, toZ);
+        if (!(world instanceof WorldServer) || pending.get() >= MOST_PENDING) {
+            // As if no way was found: the unit heads straight for its goal, and asks again next time it looks.
+            Perf.addTurnedDown();
+            request.done = true;
+            return request;
+        }
+        Snapshot snapshot = Snapshot.take((WorldServer) world, game, team, breach);
+        pending.incrementAndGet();
+        POOL.execute(() -> {
+            long began = System.nanoTime();
+            try {
+                request.route = search(snapshot, fromX, fromZ, toX, toZ);
+            } catch (RuntimeException e) {
+                WarOfTheGods.LOG.warn("A route search failed", e);
+            } finally {
+                request.done = true;
+                pending.decrementAndGet();
+                Perf.addWorker(System.nanoTime() - began);
+            }
+        });
+        Perf.end(Perf.Section.ROUTES, start);
+        return request;
+    }
+
+    /**
+     * What a search may know of the game, taken on the server thread for a search on a worker: the ground, the map's
+     * bounds, the buildings that may stand in the unit's way, and the ways across water by bridge.
+     */
+    private static final class Snapshot {
+
+        final Ground ground;
+        final int minX;
+        final int minZ;
+        final int maxX;
+        final int maxZ;
+        final List<Obstacle> obstacles = new ArrayList<>();
+        final List<Crossing> crossings;
+
+        private Snapshot(Ground ground, Game game) {
+            this.ground = ground;
+            minX = game.getMinX();
+            minZ = game.getMinZ();
+            maxX = game.getMaxX();
+            maxZ = game.getMaxZ();
+            crossings = crossings(game);
+        }
+
+        static Snapshot take(WorldServer world, Game game, String team, boolean breach) {
+            Snapshot snapshot = new Snapshot(Ground.of(world), game);
+            Team own = team == null ? null : game.getTeam(team);
+            for (Building building : game.getBuildings()) {
+                if (blocksTeam(game, own, building)) {
+                    boolean breakable = breach && building.type.isWall() && isEnemy(game, own, building);
+                    snapshot.obstacles.add(new Obstacle(building, breakable));
+                }
+            }
+            return snapshot;
+        }
+    }
+
+    /** A building that may stand in a unit's way; a breakable one is an enemy wall the unit may break through. */
+    private static final class Obstacle {
+
+        final Building building;
+        final boolean breakable;
+
+        Obstacle(Building building, boolean breakable) {
+            this.building = building;
+            this.breakable = breakable;
+        }
+    }
+
+    /** The route from one point to another, over a bridge if that saves swimming; null when no way was found. */
+    private static Route search(Snapshot snapshot, double fromX, double fromZ, double toX, double toZ) {
+        Path direct = new Search(snapshot, true, floor(fromX), floor(fromZ), floor(toX), floor(toZ)).run();
         if (direct == null) {
             return null;
         }
         // A way that ends at a wall to break is taken as it is.
         if (direct.water >= MIN_WATER && direct.breach == 0) {
-            List<double[]> over = overBridge(world, game, team, fromX, fromZ, toX, toZ, direct);
+            List<double[]> over = overBridge(snapshot, fromX, fromZ, toX, toZ, direct);
             if (over != null) {
                 return new Route(over, 0);
             }
@@ -134,19 +240,22 @@ public final class Routes {
     }
 
     /**
-     * Whether a building stands in the way of a unit of a team going from one point to another: not when the unit
-     * starts or ends on its footprint, as one sent into a farm may go in; not a gate of its own team or an ally, which
-     * lets it through its opening; never a bridge, which anyone walks over; and not one not yet shown in the world.
+     * Whether a building may stand in the way of a unit of a team: not a gate of its own team or an ally, which lets
+     * it through its opening; never a bridge, which anyone walks over; and not one not yet shown in the world.
      */
-    private static boolean isInWay(Game game, Team own, Building building, double fromX, double fromZ, double toX,
-        double toZ) {
+    private static boolean blocksTeam(Game game, Team own, Building building) {
         if (building.type == BuildingType.BRIDGE || building.getShown() == null) {
             return false;
         }
         Team owner = game.getTeam(building.team);
-        if (building.type == BuildingType.GATE && own != null && owner != null && !game.areEnemies(own, owner)) {
-            return false;
-        }
+        return building.type != BuildingType.GATE || own == null || owner == null || game.areEnemies(own, owner);
+    }
+
+    /**
+     * Whether a building that may stand in a unit's way does on its way from one point to another: not when the unit
+     * starts or ends on its footprint, as one sent into a farm may go in.
+     */
+    private static boolean isInWay(Building building, double fromX, double fromZ, double toX, double toZ) {
         return !building.covers(fromX, fromZ, 0) && !building.covers(toX, toZ, 0);
     }
 
@@ -167,7 +276,8 @@ public final class Routes {
         Team own = team == null ? null : game.getTeam(team);
         double[] goal = waypoints.get(waypoints.size() - 1);
         for (Building building : game.getBuildings()) {
-            if (building.id <= since || !isInWay(game, own, building, x, z, goal[0], goal[1])) {
+            if (building.id <= since || !blocksTeam(game, own, building)
+                || !isInWay(building, x, z, goal[0], goal[1])) {
                 continue;
             }
             double fromX = x;
@@ -227,13 +337,13 @@ public final class Routes {
      * The way over the bridge that saves the most swimming, if going round by it is worth it: waypoints to the near
      * end, across, and on to the goal. Null when no bridge is near enough or no way to one is found.
      */
-    private static List<double[]> overBridge(World world, Game game, String team, double fromX, double fromZ,
-        double toX, double toZ, Path direct) {
+    private static List<double[]> overBridge(Snapshot snapshot, double fromX, double fromZ, double toX, double toZ,
+        Path direct) {
         double allowed = direct.length + direct.water * DETOUR_PER_WATER;
         Crossing best = null;
         boolean bestReversed = false;
         double bestEstimate = allowed;
-        for (Crossing crossing : crossings(game)) {
+        for (Crossing crossing : snapshot.crossings) {
             for (int way = 0; way < 2; way++) {
                 boolean reversed = way == 1;
                 double onX = reversed ? crossing.x2 : crossing.x1;
@@ -256,11 +366,11 @@ public final class Routes {
         double onZ = bestReversed ? best.z2 : best.z1;
         double offX = bestReversed ? best.x1 : best.x2;
         double offZ = bestReversed ? best.z1 : best.z2;
-        Path to = new Search(world, game, team, false, floor(fromX), floor(fromZ), floor(onX), floor(onZ)).run();
+        Path to = new Search(snapshot, false, floor(fromX), floor(fromZ), floor(onX), floor(onZ)).run();
         if (to == null || to.length + best.length() > allowed) {
             return null;
         }
-        Path from = new Search(world, game, team, false, floor(offX), floor(offZ), floor(toX), floor(toZ)).run();
+        Path from = new Search(snapshot, false, floor(offX), floor(offZ), floor(toX), floor(toZ)).run();
         if (from == null || to.length + best.length() + from.length > allowed
             || to.water + from.water >= direct.water) {
             return null;
@@ -373,7 +483,7 @@ public final class Routes {
     private static final class Memory {
 
         /** Slots in the table: room for {@link #MAX_NODES} blocks looked at with all their neighbours. */
-        private static final int SLOTS = 1 << 19;
+        private static final int SLOTS = 1 << 18;
         private static final int MASK = SLOTS - 1;
         /** Most blocks a search may touch before the table is too full to work well. */
         private static final int MOST_TOUCHED = SLOTS / 4 * 3;
@@ -515,7 +625,8 @@ public final class Routes {
         }
     }
 
-    private static final Memory MEMORY = new Memory();
+    /** Each worker thread's own working memory, and the server thread's for /rts route. */
+    private static final ThreadLocal<Memory> MEMORY = ThreadLocal.withInitial(Memory::new);
 
     /** No step came to the block: it is where the search started, or was not reached. */
     private static final byte NO_STEP = -1;
@@ -526,9 +637,8 @@ public final class Routes {
 
     private static final class Search {
 
-        final Game game;
         final Ground ground;
-        final Memory memory = MEMORY;
+        final Memory memory = MEMORY.get();
         final int startX;
         final int startZ;
         final int goalX;
@@ -540,25 +650,25 @@ public final class Routes {
         /** Enemy walls and gates the unit may break through, when it may. */
         final List<Building> walls = new ArrayList<>();
 
-        Search(World world, Game game, String team, boolean breach, int startX, int startZ, int goalX, int goalZ) {
-            this.game = game;
-            this.ground = Ground.of(world);
+        /** A search from start to goal; with breach, one that may go through enemy walls the unit may break. */
+        Search(Snapshot snapshot, boolean breach, int startX, int startZ, int goalX, int goalZ) {
+            this.ground = snapshot.ground;
             this.startX = startX;
             this.startZ = startZ;
             this.goalX = goalX;
             this.goalZ = goalZ;
-            minX = Math.max(game.getMinX(), Math.min(startX, goalX) - MARGIN);
-            maxX = Math.min(game.getMaxX(), Math.max(startX, goalX) + MARGIN);
-            minZ = Math.max(game.getMinZ(), Math.min(startZ, goalZ) - MARGIN);
-            maxZ = Math.min(game.getMaxZ(), Math.max(startZ, goalZ) + MARGIN);
+            minX = Math.max(snapshot.minX, Math.min(startX, goalX) - MARGIN);
+            maxX = Math.min(snapshot.maxX, Math.max(startX, goalX) + MARGIN);
+            minZ = Math.max(snapshot.minZ, Math.min(startZ, goalZ) - MARGIN);
+            maxZ = Math.min(snapshot.maxZ, Math.max(startZ, goalZ) + MARGIN);
             memory.begin();
-            Team own = team == null ? null : game.getTeam(team);
-            for (Building building : game.getBuildings()) {
+            for (Obstacle obstacle : snapshot.obstacles) {
+                Building building = obstacle.building;
                 if (!building.overlaps(minX, minZ, maxX - minX + 1, maxZ - minZ + 1, 0)
-                    || !isInWay(game, own, building, startX + 0.5, startZ + 0.5, goalX + 0.5, goalZ + 0.5)) {
+                    || !isInWay(building, startX + 0.5, startZ + 0.5, goalX + 0.5, goalZ + 0.5)) {
                     continue;
                 }
-                boolean breakable = breach && building.type.isWall() && isEnemy(game, own, building);
+                boolean breakable = breach && obstacle.breakable;
                 if (breakable) {
                     walls.add(building);
                 }
