@@ -19,6 +19,8 @@ import com.warofthegods.game.GameManager;
 import com.warofthegods.game.Team;
 import com.warofthegods.unit.Units;
 
+import io.netty.buffer.ByteBuf;
+
 /**
  * A commander the server plays, for simulated games: a body like a player's commander body, in their team's armor and
  * with a sword, that walks the field with its army and fights. It is told where to go and what to do with
@@ -48,6 +50,8 @@ public class EntitySimCommander extends EntityCommanderBody {
     private static final double REACH = 2.6;
     private static final int STRIKE_TICKS = 12;
     private static final double SPEED = 0.32;
+    /** Blocks of a long walk it plans at a time. */
+    private static final int LEG = 24;
 
     private String teamId = "";
     private boolean puppet;
@@ -118,6 +122,8 @@ public class EntitySimCommander extends EntityCommanderBody {
         getAttributeMap().registerAttribute(SharedMonsterAttributes.attackDamage);
         getEntityAttribute(SharedMonsterAttributes.attackDamage).setBaseValue(7);
         getEntityAttribute(SharedMonsterAttributes.movementSpeed).setBaseValue(SPEED);
+        // Far enough for the pathfinder to plan each leg of a long walk; with the default 16 every leg failed.
+        getEntityAttribute(SharedMonsterAttributes.followRange).setBaseValue(LEG + 8);
     }
 
     @Override
@@ -127,6 +133,33 @@ public class EntitySimCommander extends EntityCommanderBody {
 
     public boolean isPuppet() {
         return puppet;
+    }
+
+    /** Tells clients whether it is a replay's, so they never let it fall either. */
+    @Override
+    public void writeSpawnData(ByteBuf buffer) {
+        super.writeSpawnData(buffer);
+        buffer.writeBoolean(puppet);
+    }
+
+    @Override
+    public void readSpawnData(ByteBuf buffer) {
+        super.readSpawnData(buffer);
+        puppet = buffer.readBoolean();
+    }
+
+    /** No player of its own: the server plays it, or a replay moves it. */
+    @Override
+    protected boolean followsOwner() {
+        return false;
+    }
+
+    /** A replay's commander only goes where the replay puts it, never falling or pushed on the client either. */
+    @Override
+    public void moveEntityWithHeading(float strafe, float forward) {
+        if (!puppet) {
+            super.moveEntityWithHeading(strafe, forward);
+        }
     }
 
     @Override
@@ -256,7 +289,7 @@ public class EntitySimCommander extends EntityCommanderBody {
         if (dx * dx + dz * dz > (mode == Mode.FOLLOW ? 36 : 4) && getNavigator().noPath()) {
             // A long way is walked a piece at a time, as the vanilla pathfinder looks only so far.
             double length = Math.sqrt(dx * dx + dz * dz);
-            double step = Math.min(length, 24);
+            double step = Math.min(length, LEG);
             double x = posX + dx / length * step;
             double z = posZ + dz / length * step;
             int y = worldObj.getHeightValue((int) Math.floor(x), (int) Math.floor(z));

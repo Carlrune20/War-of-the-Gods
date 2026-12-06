@@ -40,6 +40,7 @@ import com.warofthegods.game.Team;
 import com.warofthegods.game.Tree;
 import com.warofthegods.game.UnitKind;
 import com.warofthegods.game.Upgrade;
+import com.warofthegods.replay.Gear;
 import com.warofthegods.replay.ReplayRecorder;
 import com.warofthegods.rts.Commanders;
 import com.warofthegods.rts.EntitySimCommander;
@@ -527,6 +528,7 @@ public final class WebMap {
                     json.addProperty("yaw", round(at.rotationYaw));
                     json.addProperty("health", round(player.getHealth()));
                     json.addProperty("maxHealth", round(player.getMaxHealth()));
+                    json.add("gear", Gear.of(player));
                     players.add(json);
                 }
             }
@@ -550,6 +552,7 @@ public final class WebMap {
                 json.addProperty("yaw", round(commander.rotationYaw));
                 json.addProperty("health", round(commander.getHealth()));
                 json.addProperty("maxHealth", round(commander.getMaxHealth()));
+                json.add("gear", Gear.of(commander));
                 if (commander.getTarget() != null) {
                     json.addProperty("fighting", true);
                 }

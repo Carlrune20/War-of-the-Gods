@@ -112,6 +112,8 @@ public final class ReplayPlayer {
     private final Map<String, EntityReplayUnit> puppets = new HashMap<>();
     /** Commanders, players' and simulated alike, by their uuid. */
     private final Map<String, EntitySimCommander> commanders = new HashMap<>();
+    /** The recorded gear each commander was last dressed in, so it is dressed again only when it changes. */
+    private final Map<String, JsonArray> gearShown = new HashMap<>();
     private final Map<String, Team> teams = new LinkedHashMap<>();
     private final Map<String, String> teamUpgrades = new HashMap<>();
     /** The chunk data each loaded chunk of the world was last given. */
@@ -923,6 +925,7 @@ public final class ReplayPlayer {
                     continue;
                 }
                 body = EntitySimCommander.puppet(world, id, string(player, "name"), teams.get(string(player, "team")));
+                gearShown.remove(entry.getKey());
                 body.setLocationAndAngles(x, y, z, yaw, 0);
                 if (!world.spawnEntityInWorld(body)) {
                     continue;
@@ -932,6 +935,14 @@ public final class ReplayPlayer {
                 body.moveTo(x, y, z, yaw, moveTicks);
             }
             body.setReplayHealth((float) number(player, "health"));
+            if (player.has("gear") && player.get("gear")
+                .isJsonArray()) {
+                JsonArray gear = player.getAsJsonArray("gear");
+                if (!gear.equals(gearShown.get(entry.getKey()))) {
+                    Gear.put(body, gear);
+                    gearShown.put(entry.getKey(), gear);
+                }
+            }
             if (player.has("fighting") && (clock + body.getEntityId()) % SWING_TICKS == 0) {
                 body.swingItem();
             }

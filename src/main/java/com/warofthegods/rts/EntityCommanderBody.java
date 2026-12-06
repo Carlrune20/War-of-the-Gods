@@ -136,9 +136,14 @@ public class EntityCommanderBody extends EntityLiving implements IEntityAddition
         return owner != null && !owner.capabilities.isCreativeMode;
     }
 
+    /** Whether it stands in for a player and goes when they do: not a simulated commander or a replay's. */
+    protected boolean followsOwner() {
+        return !isSimulated();
+    }
+
     @Override
     public void onUpdate() {
-        if (!worldObj.isRemote && !isSimulated()) {
+        if (!worldObj.isRemote && followsOwner()) {
             EntityPlayerMP owner = getOwner();
             if (owner == null) {
                 setDead();
