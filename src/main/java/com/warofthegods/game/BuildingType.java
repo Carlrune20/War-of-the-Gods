@@ -57,11 +57,12 @@ public enum BuildingType {
     /** Trains cavalry, and tame horses for players to ride: stalls at the back, a paddock in front. */
     STABLES("stables", "Stables", "stables", 3, true, false, UnitKind.CAVALRY, UnitKind.HORSE),
     /**
-     * Zamorak's temple: trains chaos priests, who pray here for favor, and dark wizards and Zamorak mages. Zamorak's
-     * teams only.
+     * Zamorak's temple: trains chaos priests, who pray here for favor, dark wizards and Zamorak mages, and summons
+     * lesser
+     * demons, more slowly than a stone circle does. Zamorak's teams only.
      */
     CHAOS_TEMPLE("chaos_temple", "Chaos temple", "chaosTemple", 3, true, false, UnitKind.CHAOS_PRIEST,
-        UnitKind.DARK_WIZARD, UnitKind.ZAMORAK_MAGE),
+        UnitKind.DARK_WIZARD, UnitKind.ZAMORAK_MAGE, UnitKind.LESSER_DEMON),
     /**
      * Saradomin's monastery: trains monks, who earn favor just by living, and centaurs for that favor. Saradomin's
      * teams only.

@@ -262,18 +262,24 @@ final class RtsUnitCommands {
             throw new CommandException("Team %s already has %s", team.getName(), kind.displayName);
         }
         count = Math.min(count, game.heroRoom(team, kind));
+        // At the building that trains it fastest, such as a lesser demon at a stone circle rather than a temple.
+        Building at = null;
         for (Building building : game.getBuildings(team)) {
             if (building.type.trainsFor(team.getFaction())
-                .contains(kind) && building.isComplete()) {
-                if (!kind.isAnimal()) {
-                    count = Math.min(count, Training.room(game, team));
-                }
-                for (int i = 0; i < count; i++) {
-                    building.enqueue(kind);
-                }
-                send(sender, "Queued " + count + " " + kind.plural() + " at " + building.describe(game));
-                return;
+                .contains(kind) && building.isComplete()
+                && (at == null || kind.trainTicks(building.type) < kind.trainTicks(at.type))) {
+                at = building;
             }
+        }
+        if (at != null) {
+            if (!kind.isAnimal()) {
+                count = Math.min(count, Training.room(game, team));
+            }
+            for (int i = 0; i < count; i++) {
+                at.enqueue(kind);
+            }
+            send(sender, "Queued " + count + " " + kind.plural() + " at " + at.describe(game));
+            return;
         }
         throw new CommandException(
             "Team %s has no building that trains %ss",
