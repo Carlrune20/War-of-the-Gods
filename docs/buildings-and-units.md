@@ -225,10 +225,12 @@ eight times as long as a warrior to train.
   help it, and it cannot fight up close, so it needs guarding.
 - It throws from up to 36 blocks: it takes aim for a second and a half, swings its arm up over the top and lets go of
   a cobblestone, then winds the arm back down and loads again, a throw every 9 seconds or so.
-- The stone flies in a high arc and bursts where it lands, without breaking the ground: craters by rivers used to fill
+- The arm swings over in about a quarter of a second, and the stone flies fast and flat from high on the arm, coming
+  down a full throw away in just over a second, and bursts where it lands, without breaking the ground: craters by rivers used to fill
   with water and trap units for good. Servers can bring craters back with `trebuchetCraters` in the config; buildings,
   the blocks within 2 of one, and map features such as gold mines are never broken. An enemy building it lands on or
-  beside loses up to 250 health. Enemy units within 3 blocks take up to 16 damage, less toward the edge of the burst. Its own
+  beside loses up to 250 health. Enemy units within 3 blocks take up to 28 damage, enough to kill a warrior it lands on, and much less toward the edge
+  of the burst, so units spread out lose far less to it than units packed together. Its own
   team and allies are never hurt.
 - In the in-game command view, ctrl and right-click on the ground has the selected trebuchets throw a stone at that
   spot, rolling in range first if need be.

@@ -20,10 +20,10 @@ import com.warofthegods.game.GameManager;
 import com.warofthegods.game.Team;
 
 /**
- * A stone a trebuchet throws: a falling cobblestone block, lobbed high, that blows up where it comes down as TNT
- * does. The blast digs a crater, though it breaks no building, nothing close round one and no map feature; it smashes
- * the enemy buildings it lands on or beside and hurts enemies round it, less toward its edge, but never harms its own
- * team or allies.
+ * A stone a trebuchet throws: a falling cobblestone block, hurled fast and flat from high on the arm, that blows up
+ * where it comes down as TNT does. The blast digs a crater, though it breaks no building, nothing close round one and
+ * no map feature; it smashes the enemy buildings it lands on or beside and hurts enemies round it, less toward its
+ * edge, but never harms its own team or allies.
  *
  * <p>
  * It is left out of the mod's entity list on purpose: Minecraft then sends it to clients as the falling block it is
@@ -39,9 +39,12 @@ public class EntityTrebuchetStone extends EntityFallingBlock {
     /** How hard the world pulls the stone down, and how much speed it keeps each tick, as for falling sand. */
     private static final double GRAVITY = 0.04;
     private static final double DRAG = 0.98;
-    /** Ticks the stone is in the air at least, and how many more for each block it has to cover. */
-    private static final int MIN_FLIGHT = 24;
-    private static final double FLIGHT_PER_BLOCK = 0.7;
+    /**
+     * Ticks the stone is in the air at least, and how many more for each block it has to cover: quick enough that it
+     * flies flat, never rising above the arm it leaves, and covers a trebuchet's full reach in about a second.
+     */
+    static final int MIN_FLIGHT = 16;
+    static final double FLIGHT_PER_BLOCK = 0.4;
     /** Ticks after which a stone that has hit nothing bursts anyway. */
     private static final int MAX_TICKS = 200;
 
@@ -61,11 +64,16 @@ public class EntityTrebuchetStone extends EntityFallingBlock {
         this.teamId = teamId;
         double dx = targetX - x;
         double dz = targetZ - z;
-        int ticks = (int) Math.round(MIN_FLIGHT + Math.hypot(dx, dz) * FLIGHT_PER_BLOCK);
+        int ticks = flightTicks(Math.hypot(dx, dz));
         double[] velocity = launch(dx, targetY - y, dz, ticks);
         motionX = velocity[0];
         motionY = velocity[1];
         motionZ = velocity[2];
+    }
+
+    /** Ticks a stone is in the air to come down so many blocks off. */
+    static int flightTicks(double distance) {
+        return (int) Math.round(MIN_FLIGHT + distance * FLIGHT_PER_BLOCK);
     }
 
     /**

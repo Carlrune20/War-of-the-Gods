@@ -155,6 +155,17 @@ public class EntityUnit extends EntityCreature {
      */
     private static final float TREBUCHET_HIT_WIDTH = 6.0F;
     private static final float TREBUCHET_HIT_HEIGHT = 9.0F;
+    /**
+     * Anything drawn wider than the narrow box it moves in, as a trebuchet or a demon, keeps others from standing
+     * inside it: units closer, middle to middle, than this share of their two drawn half widths are pushed apart, by
+     * this much of the overlap each tick but never faster than the most, so a crowd of demons spreads out instead of
+     * standing in one another.
+     */
+    private static final double ROOM_SHARE = 0.85;
+    private static final double ROOM_PUSH = 0.08;
+    private static final double ROOM_MOST_PUSH = 0.08;
+    /** The widest anything is drawn, to know how far round to look for what it stands in. */
+    private static final double WIDEST = TREBUCHET_HIT_WIDTH;
 
     /** Swords, axes, pickaxes and hoes: stone, then iron and diamond as the team researches them. */
     private static final Item[] SWORDS = { Items.stone_sword, Items.iron_sword, Items.diamond_sword };
@@ -1524,6 +1535,63 @@ public class EntityUnit extends EntityCreature {
         double dx = posX - prevPosX;
         double dz = posZ - prevPosZ;
         movingTicks = dx * dx + dz * dz > 0.0025 ? movingTicks + 1 : 0;
+        if (!worldObj.isRemote) {
+            keepRoom();
+        }
+    }
+
+    /**
+     * When drawn wider than its box, pushes apart from the units standing inside where it is drawn. It sees to both
+     * itself and the narrow units in it, while one as wide sees to itself. Whatever nothing pushes about, as a
+     * trebuchet or a lesser demon, stands firm and the others give way, unless they stand as firm.
+     */
+    private void keepRoom() {
+        if (isDead || ridingEntity != null) {
+            return;
+        }
+        float mine = hitWidth(kind, getWatchedEliteTier());
+        if (mine <= width + 0.05F) {
+            return;
+        }
+        boolean firm = kind.isUnshakable();
+        double reach = (mine + WIDEST) / 2;
+        for (Object object : worldObj.getEntitiesWithinAABB(EntityUnit.class, boundingBox.expand(reach, 0, reach))) {
+            EntityUnit other = (EntityUnit) object;
+            if (other == this || other.isDead || other.ridingEntity != null) {
+                continue;
+            }
+            float theirs = hitWidth(other.kind, other.getWatchedEliteTier());
+            double room = (mine + theirs) / 2 * ROOM_SHARE;
+            double dx = other.posX - posX;
+            double dz = other.posZ - posZ;
+            double distance = Math.sqrt(dx * dx + dz * dz);
+            if (distance >= room) {
+                continue;
+            }
+            if (distance < 0.01) {
+                double angle = rand.nextDouble() * Math.PI * 2;
+                dx = Math.cos(angle);
+                dz = Math.sin(angle);
+                distance = 1;
+            }
+            double push = Math.min(ROOM_MOST_PUSH, (room - distance) * ROOM_PUSH);
+            double ux = dx / distance;
+            double uz = dz / distance;
+            boolean otherFirm = other.kind.isUnshakable();
+            boolean wide = theirs > other.width + 0.05F;
+            boolean iMove = !firm || otherFirm;
+            // One as wide pushes itself off this one in its own turn.
+            boolean theyMove = !wide && (!otherFirm || firm);
+            double share = iMove && theyMove ? push / 2 : push;
+            if (iMove) {
+                motionX -= ux * share;
+                motionZ -= uz * share;
+            }
+            if (theyMove) {
+                other.motionX += ux * share;
+                other.motionZ += uz * share;
+            }
+        }
     }
 
     @Override
