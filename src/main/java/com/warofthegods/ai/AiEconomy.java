@@ -132,6 +132,19 @@ final class AiEconomy {
     private static final int BREACH_CHECK_TICKS = 200;
     private static final int WALL_RETRY_TICKS = 2400;
 
+    /**
+     * Attacks within this many blocks of the town center it walls against, the most it remembers, and how many
+     * attacks an enemy base counts for.
+     */
+    private static final double THREAT_RANGE = 80;
+    private static final int MAX_THREATS = 12;
+    private static final double BASE_THREAT = 3;
+
+    /** Most outposts it screens with wall, blocks from an outpost's edge to its screen, and half a screen's length. */
+    private static final int MAX_SCREENS = 3;
+    private static final double SCREEN_GAP = 6;
+    private static final double SCREEN_HALF = 10;
+
     /** Workers it lays a knights' fortress out with; other buildings get two. */
     private static final int FORTRESS_BUILDERS = 3;
 
@@ -657,9 +670,11 @@ final class AiEconomy {
     }
 
     /**
-     * Walls its town in once it has an armory: a ring of wall from tower to tower round the town center, with no gap
-     * but a gate in the middle of each side, laid out one side at a time when it has gold to spare. A side with a
-     * building or water in the way is bent out round it; one it finds no room for it tries again now and then.
+     * Walls its town once it has an armory, where the enemy comes from: the sides of a ring from tower to tower round
+     * the town center that face the enemy bases or where it was attacked, most threatened first, each with a gate in
+     * the middle, laid out one side at a time when it has gold to spare; sides nobody comes from it leaves open. A
+     * side with a building or water in the way is bent out round it; one it finds no room for it tries again now and
+     * then. Once those stand it screens each outpost away from home with a short wall across the enemy's way to it.
      * Whatever of its wall is knocked down it builds again first, spare or not, gates as gates; but not while enemy
      * fighters stand by the gap, and, where the enemy knocked down wall it was building, only after a while.
      */
@@ -683,6 +698,7 @@ final class AiEconomy {
             Arrays.fill(state.wallTried, now - WALL_RETRY_TICKS);
         }
         int sides = state.ring.length;
+        noteThreats(state, hall);
         if (now - state.lastBreachCheck >= BREACH_CHECK_TICKS) {
             state.lastBreachCheck = now;
             for (int side = 0; side < sides; side++) {
@@ -692,11 +708,20 @@ final class AiEconomy {
                     return;
                 }
             }
+            state.screens.keySet()
+                .removeIf(id -> game.getBuilding(id) == null);
+            for (int[] ends : state.screens.values()) {
+                if (layLine(game, world, team, state, workers, ends, 0, 0, false, false, 0)) {
+                    WarOfTheGods.LOG.info("AI {} is closing a breach in an outpost's wall", team.getName());
+                    return;
+                }
+            }
         }
         if (!spare) {
             return;
         }
-        for (int side = 0; side < sides; side++) {
+        double[][] threats = threats(game, team, state);
+        for (int side : WallStrategy.sidesToWall(state.ring, hall.getCenterX(), hall.getCenterZ(), threats)) {
             if (state.wallBends[side] != null || now - state.wallTried[side] < WALL_RETRY_TICKS) {
                 continue;
             }
@@ -738,6 +763,81 @@ final class AiEconomy {
             WarOfTheGods.LOG.info("AI {} found no room to wall side {} of its town", team.getName(), side + 1);
             return;
         }
+        screenOutpost(game, world, team, state, hall, workers);
+    }
+
+    /** Remembers where enemies attacked it near home from, to wall that way; the latest few. */
+    private static void noteThreats(State state, Building hall) {
+        for (AttackAlerts.Attack attack : state.attacks) {
+            double x = attack.attacker != null ? attack.attacker.posX : attack.x;
+            double z = attack.attacker != null ? attack.attacker.posZ : attack.z;
+            if (hall.distanceTo(x, z) <= THREAT_RANGE) {
+                state.wallThreats.add(new double[] { x, z, 1 });
+            }
+        }
+        while (state.wallThreats.size() > MAX_THREATS) {
+            state.wallThreats.remove(0);
+        }
+    }
+
+    /** What its wall guards against: the enemy bases, each counting for a few attacks, and the attacks it noted. */
+    private static double[][] threats(Game game, Team team, State state) {
+        List<double[]> threats = new ArrayList<>(state.wallThreats);
+        for (double[] base : AiScouting.enemyBases(game, team)) {
+            threats.add(new double[] { base[0], base[1], BASE_THREAT });
+        }
+        return threats.toArray(new double[0][]);
+    }
+
+    /**
+     * Lays out a short wall across the way to the first of its outposts away from home with none yet, a town center
+     * or storehouse, between it and the nearest enemy base; a little further out each try if the first spot has no
+     * room.
+     */
+    private static void screenOutpost(Game game, WorldServer world, Team team, State state, Building hall,
+        List<EntityUnit> workers) {
+        if (state.screens.size() >= MAX_SCREENS || state.now - state.lastScreenTry < WALL_RETRY_TICKS) {
+            return;
+        }
+        double[][] bases = AiScouting.enemyBases(game, team);
+        if (bases.length == 0) {
+            return;
+        }
+        for (Building outpost : game.getBuildings(team)) {
+            if (!outpost.isComplete() || outpost == hall
+                || state.screens.containsKey(outpost.id)
+                || state.screenTried.contains(outpost.id)
+                || outpost.type != BuildingType.TOWN_HALL && outpost.type != BuildingType.STOREHOUSE
+                || outpost.distanceTo(hall.getCenterX(), hall.getCenterZ()) <= AiPlayers.HOME_RANGE) {
+                continue;
+            }
+            double x = outpost.getCenterX();
+            double z = outpost.getCenterZ();
+            double[] enemy = bases[0];
+            for (double[] base : bases) {
+                if (AiCounts.distance(x, z, base[0], base[1]) < AiCounts.distance(x, z, enemy[0], enemy[1])) {
+                    enemy = base;
+                }
+            }
+            double out = Math.max(outpost.sizeX, outpost.sizeZ) / 2.0 + SCREEN_GAP;
+            for (int extra = 0; extra <= 8; extra += 4) {
+                int[] ends = WallStrategy.screen(x, z, enemy[0], enemy[1], out + extra, SCREEN_HALF);
+                Walls.WallPlan plan = Buildings.get()
+                    .walls()
+                    .planWall(game, world, team, ends[0], ends[1], ends[2], ends[3], 0, 0, false);
+                if (plan.problem != null) {
+                    continue;
+                }
+                state.lastScreenTry = state.now;
+                if (layLine(game, world, team, state, workers, ends, 0, 0, false, true, SPARE_MARGIN)) {
+                    state.screens.put(outpost.id, ends);
+                    WarOfTheGods.LOG.info("AI {} laid out a wall screening {}", team.getName(), outpost.describe(game));
+                }
+                // Laid out, or to be once it has the gold.
+                return;
+            }
+            state.screenTried.add(outpost.id);
+        }
     }
 
     /**
@@ -749,9 +849,21 @@ final class AiEconomy {
         int side, int ox, int oz, long margin) {
         int[] from = state.ring[side];
         int[] to = state.ring[(side + 1) % state.ring.length];
+        int[] ends = { from[0], from[1], to[0], to[1] };
+        return layLine(game, world, team, state, workers, ends, ox, oz, true, state.wallBends[side] == null, margin);
+    }
+
+    /**
+     * Lays out what is missing of a line of wall between ends (x1, z1, x2, z2), bent out by ox, oz, closed or not
+     * (see {@link Walls#planWall}), and sends workers to build it; the segment in the middle of a fresh line, and any
+     * rebuilt where a gate stood, to be made a gate. False when there is nothing missing, no room, it is not safe to,
+     * or it has not the gold to keep margin of after.
+     */
+    private static boolean layLine(Game game, WorldServer world, Team team, State state, List<EntityUnit> workers,
+        int[] ends, int ox, int oz, boolean closed, boolean fresh, long margin) {
         Walls.WallPlan plan = Buildings.get()
             .walls()
-            .planWall(game, world, team, from[0], from[1], to[0], to[1], ox, oz, true);
+            .planWall(game, world, team, ends[0], ends[1], ends[2], ends[3], ox, oz, closed);
         if (plan.problem != null) {
             return false;
         }
@@ -769,7 +881,6 @@ final class AiEconomy {
         if (!affords(team, cost, margin)) {
             return false;
         }
-        boolean fresh = state.wallBends[side] == null;
         team.spend(cost);
         List<Building> sites = Buildings.get()
             .walls()
