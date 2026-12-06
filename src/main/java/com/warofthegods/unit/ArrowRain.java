@@ -34,7 +34,7 @@ public final class ArrowRain {
     static final int FORM_TICKS = 60;
 
     /** Share of the archers that have to be in place for all of them to draw, without waiting for the rest. */
-    static final double FORMED = 2.0 / 3;
+    static final double FORMED = 0.8;
 
     /** Ticks they draw and hold before the first arrow goes. */
     public static final int CHARGE_TICKS = 40;
@@ -57,7 +57,7 @@ public final class ArrowRain {
     static final int SAGITTARE_GAP_MAX = 6;
 
     /** Ticks after its last arrow before a unit can be sent on another arrow rain. */
-    public static final int COOLDOWN_TICKS = 20 * 20;
+    public static final int COOLDOWN_TICKS = 10 * 20;
 
     /** Nearest a volley may be sent, from where the archers stand. */
     public static final double MIN_RANGE = 6;

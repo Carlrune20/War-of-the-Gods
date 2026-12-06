@@ -80,14 +80,14 @@ by himself.
    arrows would fly are drawn from where each archer would stand to where it would aim, with a ring round about where
    they would land and their reach round the archers. Right-click or Escape calls it off; shift-click keeps picking.
 2. They form up round where they stand, facing the spot, in the formation picked on the bar.
-3. Once two thirds of them are in place (or after 3 seconds), they all draw, the rest where they stand, and hold for
+3. Once 80% of them are in place (or after 3 seconds), they all draw, the rest where they stand, and hold for
    **2 seconds**. From that moment
    **every other team sees the spot flash red**, and has those seconds and the arrows' flight (2 to 4 seconds) to get
    out from under it.
 4. Then each archer looses 2 arrows, Sagittare 9, one after another with a small random wait first and between
    them. The arrows go up steeply and come down round the spot in roughly the shape the archers stood in, scattered
    more the farther it is (with steady aim, less). They hit as hard as the archers' normal arrows, without crits.
-5. Each archer, and Sagittare, then needs **20 seconds** before it can loose arrow rain again. The button shows how
+5. Each archer, and Sagittare, then needs **10 seconds** before it can loose arrow rain again. The button shows how
    long is left.
 
 Ordering them anything else on the way calls their part off. Arrow rain shows in replays: the archers draw, the arrows
