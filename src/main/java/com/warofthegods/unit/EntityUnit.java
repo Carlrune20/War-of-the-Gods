@@ -265,6 +265,8 @@ public class EntityUnit extends EntityCreature {
     private UUID leaderId;
     /** Whether it left following the player to fight with them, and goes back to following once the fight is done. */
     private boolean followAfter;
+    /** Blocks from that player past which it gives up the chase, further for a target the player pointed it at. */
+    private double followLeash;
     private double followAcross;
     private double followBehind;
     /** The march it is on in formation with others, or null; and its pace, a share of its own, while it leads one. */
@@ -1384,6 +1386,7 @@ public class EntityUnit extends EntityCreature {
                 // Into the fight with the player, and back behind them once it is done.
                 engage(enemy);
                 followAfter = true;
+                followLeash = FOLLOW_CHASE;
                 return;
             }
         }
@@ -1422,7 +1425,37 @@ public class EntityUnit extends EntityCreature {
     private boolean chasedTooFar() {
         Entity leader = Units.leader(worldObj, leaderId);
         EntityLivingBase current = target;
-        return leader == null || current != null && current.getDistanceSqToEntity(leader) > FOLLOW_CHASE * FOLLOW_CHASE;
+        return leader == null || current != null && current.getDistanceSqToEntity(leader) > followLeash * followLeash;
+    }
+
+    /** Blocks from the player a follower goes after what the player pointed it at. */
+    private static final double ORDERED_CHASE = 96;
+
+    /** The player it follows, also while it is off fighting alongside them; null when it follows no one. */
+    public UUID getFollowedPlayer() {
+        return order == Order.FOLLOW || followAfter ? leaderId : null;
+    }
+
+    /** Leaves following the player to attack the enemy they pointed at, and follows them again once it is down. */
+    void attackForLeader(EntityLivingBase enemy) {
+        engage(enemy);
+        followAfter = true;
+        followLeash = ORDERED_CHASE;
+    }
+
+    /**
+     * Leaves following the player to attack the enemy building they pointed at, and follows them again once it is
+     * down.
+     */
+    void attackBuildingForLeader(Building building) {
+        order = Order.ATTACK_BUILDING;
+        buildingId = building.id;
+        target = null;
+        targetId = null;
+        defending = false;
+        startOrder();
+        followAfter = true;
+        followLeash = ORDERED_CHASE;
     }
 
     /** Back to following the player in its place, the fight done. */

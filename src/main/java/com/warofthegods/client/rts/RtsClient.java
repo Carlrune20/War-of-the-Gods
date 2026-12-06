@@ -90,6 +90,8 @@ public final class RtsClient {
         Keyboard.KEY_B,
         "key.categories.warofthegods");
     public final RtsState state = new RtsState();
+    /** The followers' attack key and their icons, for playing in person. */
+    public final FollowersHud followers = new FollowersHud(this);
     public final RtsWorldRenderer worldRenderer = new RtsWorldRenderer(this);
 
     private final Minecraft mc = Minecraft.getMinecraft();
@@ -234,6 +236,7 @@ public final class RtsClient {
         instance = new RtsClient();
         ClientRegistry.registerKeyBinding(instance.toggleKey);
         ClientRegistry.registerKeyBinding(instance.teamsKey);
+        instance.followers.register();
         FMLCommonHandler.instance()
             .bus()
             .register(instance);
@@ -336,6 +339,9 @@ public final class RtsClient {
                 break;
             case "alert":
                 onAlert(message);
+                break;
+            case "followers":
+                followers.receive(message);
                 break;
             case "rts.commanders":
                 commanders.clear();

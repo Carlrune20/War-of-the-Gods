@@ -116,6 +116,11 @@ panels, buttons and tooltips as on the web map are drawn over the real world. No
 | T or / | Chat, without leaving the view. |
 | V, or Esc with nothing selected | Back to playing in person. |
 
+**Leading units in person.** Units you sent to follow you fight alongside you (see the table above). While you play
+in person, an icon in the bottom right corner of the screen shows each kind of unit following you, with how many of
+it there are. Look at an enemy unit or building, up to 64 blocks off, and press **Left Alt** (rebind it under
+Controls, War of the Gods) to send your warriors and archers at it. Once it is down, they come back and follow you.
+
 **Your body while you command.** Your body stays where you stood, in your skin, armor and gear, and everyone sees it: in
 the view, in person and on the web map.
 
