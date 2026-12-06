@@ -80,7 +80,8 @@ by himself.
    arrows would fly are drawn from where each archer would stand to where it would aim, with a ring round about where
    they would land and their reach round the archers. Right-click or Escape calls it off; shift-click keeps picking.
 2. They form up round where they stand, facing the spot, in the formation picked on the bar.
-3. Once all are in place (or after 10 seconds, with whoever is), they draw and hold for **5 seconds**. From that moment
+3. Once two thirds of them are in place (or after 3 seconds), they all draw, the rest where they stand, and hold for
+   **2 seconds**. From that moment
    **every other team sees the spot flash red**, and has those seconds and the arrows' flight (2 to 4 seconds) to get
    out from under it.
 4. Then each archer looses 2 arrows, Sagittare 9, one after another with a small random wait first and between

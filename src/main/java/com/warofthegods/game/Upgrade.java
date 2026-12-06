@@ -99,7 +99,7 @@ public enum Upgrade {
     STEADY_AIM("steady_aim", "Steady aim", "Archers aim truer: their arrows stray far less from what they shoot at",
         BuildingType.ARCHERY_RANGE, 2, null, 50, 100, 50, 35),
     ARROW_RAIN("arrow_rain", "Arrow rain",
-        "Archers can loose arrow rain: formed up, they draw for 5 seconds, then rain arrows on a far spot you can see; "
+        "Archers can loose arrow rain: formed up, they draw for 2 seconds, then rain arrows on a far spot you can see; "
             + "every other team sees the spot flash red as they draw",
         BuildingType.ARCHERY_RANGE, 3, "steady_aim", 100, 200, 250, 60);
 
