@@ -733,6 +733,9 @@ public final class WebMap {
             json.addProperty("z", round(volley.z));
             json.addProperty("radius", round(volley.radius));
             json.addProperty("scatter", round(volley.scatter));
+            if (volley.sustained) {
+                json.addProperty("sustained", true);
+            }
             if (volley.isCharging()) {
                 json.addProperty("charging", true);
                 json.addProperty("loosesIn", round(volley.ticksToLoose(now) / 20.0));

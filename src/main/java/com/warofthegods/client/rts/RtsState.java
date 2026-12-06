@@ -346,6 +346,8 @@ public final class RtsState {
         public double radius;
         public boolean charging;
         public double loosesIn;
+        /** Whether it keeps falling until the archers are given another order. */
+        public boolean sustained;
     }
 
     public final Map<String, TeamInfo> teamsById = new HashMap<>();
@@ -690,6 +692,7 @@ public final class RtsState {
             info.radius = number(volley, "radius");
             info.charging = bool(volley, "charging");
             info.loosesIn = number(volley, "loosesIn");
+            info.sustained = bool(volley, "sustained");
             volleys.add(info);
         }
         if (json.has("rainRange")) {
