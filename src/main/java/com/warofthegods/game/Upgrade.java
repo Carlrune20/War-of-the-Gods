@@ -10,7 +10,8 @@ import java.util.Map;
  * at a tower, the knights' own at
  * their fortress, and greater and black demons, for favor too, at Zamorak's chaos temple. Some need another
  * first: runite tools
- * and swords their iron ones, plate armor padded armor, fire arrows fletching, guard towers watch towers and tunnel
+ * and swords their iron ones, plate armor padded armor, runite kiteshields kiteshields, fire arrows fletching, guard
+ * towers watch towers and tunnel
  * mining, which lets workers dig quarries, runite pickaxes. Siege weapons at the armory let a stronghold build
  * trebuchets. Each is
  * researched once and lasts the game. Armadyl's teams research his eye and keen sight at the observatory, updrafts at
@@ -28,10 +29,12 @@ public enum Upgrade {
         0, 80, 20, 30),
     FIRE_ARROWS("fire_arrows", "Fire arrows", "Archers' arrows set what they hit on fire", BuildingType.ARMORY, 2,
         "fletching", 0, 80, 120, 45),
-    PADDED_ARMOR("padded_armor", "Padded armor", "Warriors and archers have 6 more health", BuildingType.ARMORY, 1,
-        null, 60, 40, 20, 30),
-    PLATE_ARMOR("plate_armor", "Plate armor", "Warriors and archers have 8 more health", BuildingType.ARMORY, 2,
-        "padded_armor", 80, 0, 130, 45),
+    PADDED_ARMOR("padded_armor", "Padded armor",
+        "Fighting units take 15% less from blows up close and have 2 more health", BuildingType.ARMORY, 1, null, 60, 40,
+        20, 30),
+    PLATE_ARMOR("plate_armor", "Plate armor",
+        "Fighting units take 30% less from blows up close, 10% less from arrows, and have 2 more health",
+        BuildingType.ARMORY, 2, "padded_armor", 80, 0, 130, 45),
     BASKETS("baskets", "Bigger baskets", "Workers carry 10 more", BuildingType.STOREHOUSE, 1, null, 40, 60, 0, 25),
     SHARP_AXES("sharp_axes", "Iron axes", "Workers carry iron axes and chop half again as fast",
         BuildingType.STOREHOUSE, 1, null, 50, 50, 0, 25),
@@ -101,7 +104,15 @@ public enum Upgrade {
     ARROW_RAIN("arrow_rain", "Arrow rain",
         "Archers can loose arrow rain: formed up, they draw for 2 seconds, then rain arrows on a far spot you can see; "
             + "every other team sees the spot flash red as they draw",
-        BuildingType.ARCHERY_RANGE, 3, "steady_aim", 100, 200, 250, 60);
+        BuildingType.ARCHERY_RANGE, 3, "steady_aim", 100, 200, 250, 60),
+    KITESHIELDS("kiteshields", "Kiteshields",
+        "Warriors and knights carry kiteshields: arrows from the front do 40% less, not 20%, and knock them back 40% less "
+            + "too",
+        BuildingType.ARMORY, 1, null, 0, 80, 40, 30),
+    RUNITE_KITESHIELDS("runite_kiteshields", "Runite kiteshields",
+        "Warriors and knights carry runite kiteshields: arrows from the front do 60% less and no longer knock them "
+            + "back",
+        BuildingType.ARMORY, 3, "kiteshields", 0, 50, 175, 45);
 
     public final String id;
     public final String displayName;

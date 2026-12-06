@@ -420,6 +420,78 @@ public class RenderUnit extends RenderBiped {
         return drawn != ArmorLooks.VANILLA ? drawn : super.shouldRenderPass(entity, pass, partialTicks);
     }
 
+    /** Shield colors by tier: plain wood, the kiteshield's steel, runite. */
+    private static final int[] SHIELD_COLORS = { 0x9C6A3C, 0xC8D0D8, 0x4FB8CF };
+    private static final int SHIELD_RIM = 0x3A3A3A;
+
+    /** Draws the shield warriors and knights carry on the left arm, in its tier's colors with a team-colored boss. */
+    @Override
+    protected void renderEquippedItems(EntityLiving entity, float partialTicks) {
+        super.renderEquippedItems(entity, partialTicks);
+        int shield = ((EntityUnit) entity).getWatchedShield();
+        if (shield <= 0 || entity.isInvisible() || mainModel == creatureModel) {
+            return;
+        }
+        GL11.glPushMatrix();
+        modelBipedMain.bipedLeftArm.postRender(0.0625F);
+        float px = 0.0625F;
+        // Held up in front of the forearm, where the arrows come from; knights' plate makes the arm thicker.
+        float front = mainModel == knightModel ? -3.0F : -2.2F;
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        int plate = SHIELD_COLORS[Math.min(shield, SHIELD_COLORS.length) - 1];
+        box(-3.5F * px, -0.5F * px, (front - 0.4F) * px, 5.5F * px, 11.5F * px, front * px, SHIELD_RIM);
+        box(-3 * px, 0, (front - 1.0F) * px, 5 * px, 11 * px, (front - 0.4F) * px, plate);
+        box(
+            -0.5F * px,
+            3.5F * px,
+            (front - 1.6F) * px,
+            2.5F * px,
+            6.5F * px,
+            (front - 1.0F) * px,
+            ((EntityUnit) entity).getTeamColor());
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+        GL11.glColor4f(1, 1, 1, 1);
+        GL11.glPopMatrix();
+    }
+
+    /** A plain colored box between two corners. */
+    private static void box(float x0, float y0, float z0, float x1, float y1, float z1, int rgb) {
+        GL11.glColor4f((rgb >> 16 & 255) / 255F, (rgb >> 8 & 255) / 255F, (rgb & 255) / 255F, 1);
+        Tessellator t = Tessellator.instance;
+        t.startDrawingQuads();
+        t.setNormal(-1, 0, 0);
+        t.addVertex(x1, y0, z0);
+        t.addVertex(x1, y1, z0);
+        t.addVertex(x1, y1, z1);
+        t.addVertex(x1, y0, z1);
+        t.setNormal(1, 0, 0);
+        t.addVertex(x0, y0, z1);
+        t.addVertex(x0, y1, z1);
+        t.addVertex(x0, y1, z0);
+        t.addVertex(x0, y0, z0);
+        t.setNormal(0, 0, -1);
+        t.addVertex(x0, y0, z1);
+        t.addVertex(x1, y0, z1);
+        t.addVertex(x1, y1, z1);
+        t.addVertex(x0, y1, z1);
+        t.setNormal(0, 0, 1);
+        t.addVertex(x0, y1, z0);
+        t.addVertex(x1, y1, z0);
+        t.addVertex(x1, y0, z0);
+        t.addVertex(x0, y0, z0);
+        t.setNormal(0, -1, 0);
+        t.addVertex(x0, y1, z0);
+        t.addVertex(x0, y1, z1);
+        t.addVertex(x1, y1, z1);
+        t.addVertex(x1, y1, z0);
+        t.setNormal(0, 1, 0);
+        t.addVertex(x0, y0, z0);
+        t.addVertex(x1, y0, z0);
+        t.addVertex(x1, y0, z1);
+        t.addVertex(x0, y0, z1);
+        t.draw();
+    }
+
     /**
      * Draws the team bands over the model, tinted the team's color. They go with the model itself, not in a render
      * pass of their own: there are only four passes, and the armor needs all of them, from helmet to boots.

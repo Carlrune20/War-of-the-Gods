@@ -151,11 +151,12 @@ final class AiEconomy {
     /** The upgrades it researches, in the order it wants them; the wall upgrades only once it has walls. */
     private static final Upgrade[] RESEARCH_ORDER = { Upgrade.ARMED_GOBLINS, Upgrade.BASKETS, Upgrade.SHARP_AXES,
         Upgrade.PLOUGHS, Upgrade.PICKAXES, Upgrade.FORGED_BLADES, Upgrade.PADDED_ARMOR, Upgrade.FLETCHING,
-        Upgrade.STEADY_AIM, Upgrade.WATCH_TOWER, Upgrade.MASONRY, Upgrade.PLATE_ARMOR, Upgrade.FIRE_ARROWS,
-        Upgrade.FORTIFIED_WALLS, Upgrade.STONE_WALLS, Upgrade.DIAMOND_HOES, Upgrade.DIAMOND_AXES,
-        Upgrade.DIAMOND_PICKAXES, Upgrade.TEMPERED_STEEL, Upgrade.GUARD_TOWER, Upgrade.ELITE_BLACK_KNIGHTS,
-        Upgrade.JUSTICIARS, Upgrade.CITADEL_WALLS, Upgrade.GREATER_DEMONS, Upgrade.BLACK_DEMONS, Upgrade.KEEN_SIGHT,
-        Upgrade.UPDRAFTS, Upgrade.ARMADYL_CROSSBOWS, Upgrade.ARMADYL_ARMOUR, Upgrade.DIVINE_LAW };
+        Upgrade.STEADY_AIM, Upgrade.KITESHIELDS, Upgrade.WATCH_TOWER, Upgrade.MASONRY, Upgrade.PLATE_ARMOR,
+        Upgrade.FIRE_ARROWS, Upgrade.FORTIFIED_WALLS, Upgrade.STONE_WALLS, Upgrade.DIAMOND_HOES, Upgrade.DIAMOND_AXES,
+        Upgrade.DIAMOND_PICKAXES, Upgrade.TEMPERED_STEEL, Upgrade.RUNITE_KITESHIELDS, Upgrade.GUARD_TOWER,
+        Upgrade.ELITE_BLACK_KNIGHTS, Upgrade.JUSTICIARS, Upgrade.CITADEL_WALLS, Upgrade.GREATER_DEMONS,
+        Upgrade.BLACK_DEMONS, Upgrade.KEEN_SIGHT, Upgrade.UPDRAFTS, Upgrade.ARMADYL_CROSSBOWS, Upgrade.ARMADYL_ARMOUR,
+        Upgrade.DIVINE_LAW };
 
     /**
      * Blocks from its town centers and finished storehouses that it counts a gold mine as near home, and digs quarries

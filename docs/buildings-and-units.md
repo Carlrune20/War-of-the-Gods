@@ -133,8 +133,10 @@ the team has that one.
 | Steady aim | Archery range, Tier II, for 50 Food, 100 Wood and 50 Gold | Archers aim truer: their arrows stray far less from what they shoot at |
 | Arrow rain | Archery range, Tier III, after steady aim, for 100 Food, 200 Wood and 250 Gold | Archers can loose arrow rain on a far spot (see [Orders and combat](orders-and-combat.md#arrow-rain)) |
 | Fire arrows | Armory, Tier II, after fletching | Archers' arrows set enemies they hit on fire for a few seconds; they never set the team or its allies alight |
-| Padded armor | Armory | Warriors and archers have 6 more health, and wear leather in their team's colour |
-| Plate armor | Armory, Tier II, after padded armor | Warriors and archers have 8 more health, and wear iron |
+| Padded armor | Armory | Fighting units take 15% less from blows up close and have 2 more health; warriors, archers and riders wear leather in their team's colour |
+| Plate armor | Armory, Tier II, after padded armor | Fighting units take 30% less from blows and 10% less from arrows, and have 2 more health; warriors, archers and riders wear iron |
+| Kiteshields | Armory | Warriors' and knights' shields take 40% off arrows from the front instead of 20%, and 40% off their knockback |
+| Runite kiteshields | Armory, Tier III, after kiteshields | Shields take 60% off arrows from the front, and those arrows no longer knock warriors or knights back |
 | Bigger baskets | Storehouse | Workers carry 10 more |
 | Iron axes | Storehouse | Workers chop half again as fast |
 | Iron pickaxes | Storehouse | Workers mine gold half again as fast |
@@ -203,6 +205,13 @@ as fast as they would build it.
 
 - Warriors carry stone swords until the armory researches iron, and then runite ones.
 - Warriors and archers wear the armor upgrades from helmet to boots: leather in the team's colour with padded armor, and iron with plate (dark iron for Zamorak).
+
+**Armor and shields.**
+
+- Armor takes a share off blows up close: 15% with padded armor and 30% with plate. Plate also takes 10% off arrows. Knights wear plate of their own from the start, so they get no extra health from the armor upgrades.
+- Warriors and knights carry a shield on the left arm: wood, then steel with kiteshields, then runite. It takes 20%, 40% or 60% off arrows and thrown axes that hit from the front, within about 60 degrees of where the unit faces. It never stops blows up close.
+- An arrow a shield stops part of also knocks the unit back that much less: 20% less with a plain shield, 40% with kiteshields, and not at all with runite kiteshields.
+- The shield is down for half a second after each swing, so a warrior trading blows is easy to shoot. Arrows from the side or behind, spells and trebuchet stones always get past it.
 - Workers hold the tool for their job: a hoe at a farm, a pickaxe at a gold mine, an axe for building and chopping, and a
   sword for hunting. They swing it as they work. Their tools are stone until the storehouse researches iron ones, and
   runite after that in Tier III. They hold what they carry only on the way to a store.
