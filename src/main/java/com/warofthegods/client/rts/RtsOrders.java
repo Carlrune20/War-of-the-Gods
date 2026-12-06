@@ -219,10 +219,9 @@ final class RtsOrders {
             return;
         }
         if (gui.client.raining) {
-            if (button == 1) {
-                gui.client.raining = false;
-            } else if (button == 0) {
-                arrowRain(px, py);
+            // Left click: one volley. Right click: a sustained rain, until they are given another order.
+            if (button == 0 || button == 1) {
+                arrowRain(px, py, button == 1);
             }
             return;
         }
@@ -407,10 +406,11 @@ final class RtsOrders {
     private long lastClickTime;
 
     /**
-     * Has the selected archers rain arrows on the ground clicked, if the team sees it and it is in their reach; with
-     * shift held it keeps picking for the next ones.
+     * Has the selected archers rain arrows on the ground clicked, if the team sees it and it is in their reach: once,
+     * or sustained, each loosing again whenever ready until given another order or the team loses sight of the spot.
+     * With shift held it keeps picking for the next ones.
      */
-    private void arrowRain(int px, int py) {
+    private void arrowRain(int px, int py, boolean sustained) {
         double[] ground = groundUnder(px, py);
         if (ground == null) {
             return;
@@ -446,12 +446,10 @@ final class RtsOrders {
         body.addProperty("z", ground[2]);
         body.addProperty("formation", gui.client.formation);
         body.addProperty("spread", gui.client.spread);
-        int count = ready.size();
-        gui.client.command(
-            "units.volley",
-            body,
-            reply -> gui.client
-                .showToast(count == 1 ? "Forming up to rain arrows" : count + " forming up to rain arrows", false));
+        body.addProperty("sustain", sustained);
+        String done = (ready.size() == 1 ? "Forming up to rain arrows" : ready.size() + " forming up to rain arrows")
+            + (sustained ? " until stopped" : "");
+        gui.client.command("units.volley", body, reply -> gui.client.showToast(done, false));
     }
 
     /** Ctrl and right-click has the selected trebuchets throw a stone at the ground clicked, wherever it is. */

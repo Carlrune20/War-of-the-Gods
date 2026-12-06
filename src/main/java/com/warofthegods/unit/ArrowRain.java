@@ -7,16 +7,20 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.MathHelper;
 
 import com.warofthegods.Config;
 import com.warofthegods.building.Buildings;
 import com.warofthegods.game.Building;
+import com.warofthegods.game.BuildingType;
 import com.warofthegods.game.Game;
 import com.warofthegods.game.GameManager;
 import com.warofthegods.game.Team;
 import com.warofthegods.game.UnitKind;
 import com.warofthegods.game.Upgrade;
+import com.warofthegods.rts.Commanders;
 
 /**
  * Arrow rain: archers sent to loose a volley high over a far spot form up facing it, draw and hold for two seconds,
@@ -25,6 +29,11 @@ import com.warofthegods.game.Upgrade;
  * team sees the spot flash red, and has those seconds and the arrows' flight to get out from under it. Each archer
  * then rests a while before it can loose another. Archers need the arrow rain upgrade from the archery range;
  * Sagittare looses one by himself, nine arrows.
+ *
+ * <p>
+ * A sustained arrow rain keeps going instead: the archers stay where they formed up, fighting nothing, and each looses
+ * again whenever it is ready, their arrows spread over the wait so it falls as a steady rain rather than in waves. It
+ * stops when they are given any other order, or when their team no longer sees the spot.
  *
  * <p>
  * Each unit has one of these for its part in a volley; the volley the group shares is a {@link Volley}.
@@ -91,6 +100,28 @@ public final class ArrowRain {
     static final int BUILDING_DAMAGE = 2;
 
     static final int FIRE_BUILDING_DAMAGE = 3;
+
+    /** How far round them the team's units, players and buildings see, as the RTS view's fog has it. */
+    static final double UNIT_SIGHT = 36;
+
+    static final double FLIER_SIGHT = 48;
+
+    static final double PLAYER_SIGHT = 48;
+
+    static final double BUILDING_SIGHT = 40;
+
+    static final double LOOKOUT_SIGHT = 60;
+
+    static final double OBSERVATORY_SIGHT = 120;
+
+    /** Ticks a sustained arrow rain's archer draws before each arrow. */
+    private static final int DRAW_AHEAD = 20;
+
+    /** Ticks between looks whether the team still sees where a sustained arrow rain falls. */
+    private static final int SIGHT_CHECK_TICKS = 20;
+
+    /** Most ticks a sustained arrow rain's archer looses early or late, each time round. */
+    private static final int SUSTAINED_JITTER = 10;
 
     /** Blocks between archers formed up for a volley. */
     private static final double SPACING = 1.6;
@@ -166,7 +197,8 @@ public final class ArrowRain {
      * Sends the units that can to loose an arrow rain on x, y, z: they form up where they stand, facing it, in the
      * formation given. Returns how many went; 0 when none can, or the spot is out of their reach.
      */
-    static int order(List<EntityUnit> units, double x, double y, double z, Units.Formation formation, boolean spread) {
+    static int order(List<EntityUnit> units, double x, double y, double z, Units.Formation formation, boolean spread,
+        boolean sustained) {
         List<EntityUnit> archers = new ArrayList<>();
         long now = 0;
         for (EntityUnit unit : units) {
@@ -197,7 +229,8 @@ public final class ArrowRain {
             y,
             z,
             now,
-            scatter(distance, team != null && team.has(Upgrade.STEADY_AIM)));
+            scatter(distance, team != null && team.has(Upgrade.STEADY_AIM)),
+            sustained);
         double[][] places = layout(from, x, z, formation, spread);
         double farthest = 0;
         for (int i = 0; i < archers.size(); i++) {
@@ -306,6 +339,9 @@ public final class ArrowRain {
         /** The spread of where its arrows land round where each was meant to. */
         public final double scatter;
 
+        /** Whether it keeps going, each archer loosing whenever it is ready, until called off. */
+        public final boolean sustained;
+
         /** How far round the spot its arrows may come down, about. */
         public double radius;
 
@@ -316,7 +352,7 @@ public final class ArrowRain {
 
         private long updated = -1;
 
-        Volley(int id, String teamId, double x, double y, double z, long started, double scatter) {
+        Volley(int id, String teamId, double x, double y, double z, long started, double scatter, boolean sustained) {
             this.id = id;
             this.teamId = teamId;
             this.x = x;
@@ -324,6 +360,7 @@ public final class ArrowRain {
             this.z = z;
             this.started = started;
             this.scatter = scatter;
+            this.sustained = sustained;
         }
 
         /** Whether the archers have drawn: from then on everyone sees where it will come down. */
@@ -357,6 +394,16 @@ public final class ArrowRain {
                 return;
             }
             if (chargeFrom >= 0) {
+                // A sustained rain stops once the team no longer sees where it falls.
+                if (sustained && (now - chargeFrom) % SIGHT_CHECK_TICKS == 0 && !seen(now)) {
+                    for (EntityUnit unit : new ArrayList<>(members)) {
+                        unit.rain.endPart(now);
+                    }
+                    members.clear();
+                    synchronized (ACTIVE) {
+                        ACTIVE.remove(id);
+                    }
+                }
                 return;
             }
             int inPlace = 0;
@@ -380,9 +427,60 @@ public final class ArrowRain {
                 Random random = unit.getRNG();
                 boolean sagittare = unit.getKind() == UnitKind.SAGITTARE;
                 part.arrowsLeft = sagittare ? SAGITTARE_ARROWS : ARROWS;
-                part.nextShot = now + CHARGE_TICKS + random.nextInt(FIRST_DELAY + 1);
+                // A sustained rain's first arrows are spread over a whole wait, so it falls steadily from the start.
+                part.nextShot = now + CHARGE_TICKS + random.nextInt((sustained ? COOLDOWN_TICKS : FIRST_DELAY) + 1);
                 part.ready = true;
             }
+        }
+
+        /**
+         * Whether the team, or an ally, still sees the spot: one of their units, players or buildings is near enough,
+         * or Armadyl's eye watches there, as the RTS view's fog has it.
+         */
+        private boolean seen(long now) {
+            Game game = GameManager.getGame();
+            Team team = game == null ? null : game.getTeam(teamId);
+            if (team == null) {
+                return false;
+            }
+            for (EntityUnit unit : Units.get()
+                .getLoaded()) {
+                Team owner = unit.team();
+                double sight = unit.getKind()
+                    .flies() ? FLIER_SIGHT : UNIT_SIGHT;
+                if (owner != null && game.areAllied(team, owner) && unit.distanceTo(x, z) <= sight) {
+                    return true;
+                }
+            }
+            for (Building building : game.getBuildings()) {
+                Team owner = game.getTeam(building.team);
+                if (owner == null || !game.areAllied(team, owner)) {
+                    continue;
+                }
+                boolean lookout = building.isComplete()
+                    && (building.type == BuildingType.TOWER || building.type == BuildingType.TOWN_HALL);
+                double sight = building.isComplete() && building.type == BuildingType.OBSERVATORY ? OBSERVATORY_SIGHT
+                    : lookout ? LOOKOUT_SIGHT : BUILDING_SIGHT;
+                if (building.distanceTo(x, z) <= sight) {
+                    return true;
+                }
+            }
+            if (!members.isEmpty()) {
+                for (Object entity : members.get(0).worldObj.playerEntities) {
+                    EntityPlayer player = (EntityPlayer) entity;
+                    Team owner = game.getTeamOf(player.getUniqueID());
+                    // A commanding player sees from where their body stands, not where they hover.
+                    Entity body = Commanders.get()
+                        .lastBodyOf(player.getUniqueID());
+                    Entity at = body == null ? player : body;
+                    if (owner != null && game.areAllied(team, owner)
+                        && Math.hypot(at.posX - x, at.posZ - z) <= PLAYER_SIGHT) {
+                        return true;
+                    }
+                }
+            }
+            double[] eye = team.getEye(now);
+            return eye != null && Math.hypot(eye[0] - x, eye[1] - z) <= Buildings.EYE_RADIUS;
         }
     }
 
@@ -436,12 +534,14 @@ public final class ArrowRain {
         unit.getNavigator()
             .clearPathEntity();
         unit.progressTicks = 0;
-        // Bow drawn and held high toward the spot.
+        // Bow drawn and held high toward the spot; between a sustained rain's arrows only for a second before each.
         unit.getLookHelper()
             .setLookPosition(v.x, unit.posY + unit.distanceTo(v.x, v.z) * 0.6, v.z, 30, 30);
-        unit.drewThisTick = true;
-        unit.drawTicks = Math.max(1, unit.drawTicks);
-        unit.setDrawing(true);
+        if (!v.sustained || now < v.chargeFrom + CHARGE_TICKS || nextShot - now <= DRAW_AHEAD) {
+            unit.drewThisTick = true;
+            unit.drawTicks = Math.max(1, unit.drawTicks);
+            unit.setDrawing(true);
+        }
         if (now < nextShot) {
             return;
         }
@@ -451,12 +551,26 @@ public final class ArrowRain {
         int min = sagittare ? SAGITTARE_GAP_MIN : GAP_MIN;
         int max = sagittare ? SAGITTARE_GAP_MAX : GAP_MAX;
         nextShot = now + min + random.nextInt(max - min + 1);
-        if (--arrowsLeft <= 0) {
-            readyAt = now + COOLDOWN_TICKS;
-            unit.drewThisTick = false;
-            unit.setDrawing(false);
-            unit.guardHere();
+        if (--arrowsLeft > 0) {
+            return;
         }
+        readyAt = now + COOLDOWN_TICKS;
+        unit.drewThisTick = false;
+        unit.setDrawing(false);
+        if (!v.sustained) {
+            unit.guardHere();
+            return;
+        }
+        // Again as soon as it is ready, give or take a little, so the rain keeps falling steadily.
+        arrowsLeft = sagittare ? SAGITTARE_ARROWS : ARROWS;
+        nextShot = readyAt + random.nextInt(SUSTAINED_JITTER * 2 + 1) - SUSTAINED_JITTER;
+    }
+
+    /** Its part in a sustained arrow rain is over, as the team lost sight of the spot: it guards where it stands. */
+    void endPart(long now) {
+        unit.drewThisTick = false;
+        unit.setDrawing(false);
+        unit.guardHere();
     }
 
     /** An arrow of an arrow rain came down in a block: if on an enemy building, it takes a little off it. */

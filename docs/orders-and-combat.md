@@ -79,7 +79,7 @@ by himself.
    The spot has to be one your team can see, and within about 90 blocks of the archers over flat ground (a player's
    fully drawn bow shooting steeply up); from high ground they reach a little farther. While you pick, the arcs the
    arrows would fly are drawn from where each archer would stand to where it would aim, with a ring round about where
-   they would land and their reach round the archers. Right-click or Escape calls it off; shift-click keeps picking.
+   they would land and their reach round the archers. Escape calls it off; shift-click keeps picking. Right-click instead of clicking for a sustained rain (below).
 2. They form up round where they stand, facing the spot, in the formation picked on the bar.
 3. Once 80% of them are in place (or after 3 seconds), they all draw, the rest where they stand, and hold for
    **2 seconds**. From that moment
@@ -92,6 +92,12 @@ by himself.
    that hits counts. One that comes down on an enemy building takes 2 off it, 3 with fire arrows.
 5. Each archer, and Sagittare, then needs **10 seconds** before it can loose arrow rain again. The button shows how
    long is left.
+
+**Sustained rain.** Right-click the spot instead and the archers keep it raining: after the draw, each looses again
+whenever its 10 seconds are up, their arrows spread over those seconds so it falls as a steady rain rather than in
+waves. They stay where they formed up and fight nothing, not even back, and other teams see the spot flash red the
+whole time. It stops when you give them any other order (Stop included), or when your team no longer sees the spot:
+none of your or your allies' units, players or buildings are near enough, as the fog has it.
 
 Ordering them anything else on the way calls their part off. Arrow rain shows in replays: the archers draw, the arrows
 fly, and the spot flashes red as it did in the game. Server owners can change the reach with `arrowRainRange`.
