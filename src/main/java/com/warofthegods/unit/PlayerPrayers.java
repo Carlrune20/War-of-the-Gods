@@ -182,6 +182,13 @@ public final class PlayerPrayers {
     }
 
     /** The player's own team's finished temple or monastery they stand by, if any. */
+    /** Whether a team's players and commanders recharge their prayer points at a building of the type. */
+    public static boolean recharges(BuildingType type) {
+        return type == BuildingType.CHAOS_TEMPLE || type == BuildingType.MONASTERY
+            || type == BuildingType.BANDOS_TEMPLE
+            || type == BuildingType.ARMADYL_TEMPLE;
+    }
+
     private static Building templeNear(EntityPlayer player) {
         Game game = GameManager.getGame();
         Team team = game == null ? null : game.getTeamOf(player.getUniqueID());
@@ -189,9 +196,7 @@ public final class PlayerPrayers {
             return null;
         }
         for (Building building : game.getBuildings(team)) {
-            if ((building.type == BuildingType.CHAOS_TEMPLE || building.type == BuildingType.MONASTERY
-                || building.type == BuildingType.BANDOS_TEMPLE
-                || building.type == BuildingType.ARMADYL_TEMPLE) && building.isComplete()
+            if (recharges(building.type) && building.isComplete()
                 && building.distanceTo(player.posX, player.posZ) <= TEMPLE_REACH) {
                 return building;
             }
