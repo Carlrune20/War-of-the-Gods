@@ -424,7 +424,7 @@ public final class GuiRts extends GuiScreen {
 
     /**
      * Starts picking where the selected archers rain arrows: the next left click, on ground the team can see and in
-     * their reach. Right click or Escape calls it off.
+     * their reach; a right click starts a sustained rain instead. Escape calls it off.
      */
     void startArrowRain() {
         if (client.selectedRainers()
@@ -441,7 +441,7 @@ public final class GuiRts extends GuiScreen {
         client.stopLighting();
         client.attackMoving = false;
         client.raining = true;
-        client.showToast("Arrow rain: click where the arrows come down", false);
+        client.showToast("Arrow rain: left-click for one volley, right-click to keep it raining", false);
     }
 
     @Override
