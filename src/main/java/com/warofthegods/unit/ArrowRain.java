@@ -10,6 +10,10 @@ import java.util.Random;
 import net.minecraft.util.MathHelper;
 
 import com.warofthegods.Config;
+import com.warofthegods.building.Buildings;
+import com.warofthegods.game.Building;
+import com.warofthegods.game.Game;
+import com.warofthegods.game.GameManager;
 import com.warofthegods.game.Team;
 import com.warofthegods.game.UnitKind;
 import com.warofthegods.game.Upgrade;
@@ -76,6 +80,14 @@ public final class ArrowRain {
     static final double STEADY_SCATTER = 0.8;
 
     static final double STEADY_SCATTER_PER_BLOCK = 0.03;
+
+    /**
+     * Damage an arrow rain's arrow does to an enemy building it comes down on, and with fire arrows: little each, but
+     * a big volley drops a lot of them.
+     */
+    static final int BUILDING_DAMAGE = 2;
+
+    static final int FIRE_BUILDING_DAMAGE = 3;
 
     /** Blocks between archers formed up for a volley. */
     private static final double SPACING = 1.6;
@@ -442,6 +454,29 @@ public final class ArrowRain {
             unit.setDrawing(false);
             unit.guardHere();
         }
+    }
+
+    /** An arrow of an arrow rain came down in a block: if on an enemy building, it takes a little off it. */
+    static void landed(EntityTeamArrow arrow) {
+        Game game = GameManager.getGame();
+        if (game == null) {
+            return;
+        }
+        // Stuck in a wall it may sit just outside the footprint, so look a little on into the wall too.
+        Building building = game.getBuildingAt(arrow.posX, arrow.posZ);
+        if (building == null) {
+            building = game.getBuildingAt(arrow.posX + arrow.motionX * 0.5, arrow.posZ + arrow.motionZ * 0.5);
+        }
+        Team shooter = game.getTeam(arrow.getTeamId());
+        Team owner = building == null ? null : game.getTeam(building.team);
+        if (building == null || shooter == null || owner == null || game.areAllied(shooter, owner)) {
+            return;
+        }
+        String cause = arrow.shootingEntity instanceof EntityUnit ? ((EntityUnit) arrow.shootingEntity).getLabel()
+            : "arrow rain";
+        int damage = arrow.isFlaming() ? FIRE_BUILDING_DAMAGE : BUILDING_DAMAGE;
+        Buildings.get()
+            .damage(building, damage, cause, arrow.shootingEntity);
     }
 
     /** Looses one arrow high, to come down near where it was meant to. */

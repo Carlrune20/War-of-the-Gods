@@ -53,6 +53,9 @@ public final class UnitFighting {
 
     private static final int FIREBALL_WINDUP = 12;
 
+    /** Share of a blow's damage to a building that an arrow does with fire arrows, rather than half. */
+    static final double FIRE_ARROW_BUILDING_SHARE = 0.8;
+
     /** Ticks an archer waits after a shot before drawing again. */
     private static final int ARCHER_REST = 10;
 
@@ -312,8 +315,12 @@ public final class UnitFighting {
                             1.0F / (unit.getRNG()
                                 .nextFloat() * 0.4F + 0.8F));
                     }
+                    // An arrow does half a blow; a fire arrow, which sets the timbers smouldering, a good deal more.
+                    Team team = unit.team();
+                    boolean fire = !unit.kind.isCaster() && team != null && team.has(Upgrade.FIRE_ARROWS);
+                    int hit = fire ? (int) (damage * FIRE_ARROW_BUILDING_SHARE) : damage / 2;
                     Buildings.get()
-                        .damage(building, damage / 2, unit.getLabel(), unit);
+                        .damage(building, hit, unit.getLabel(), unit);
                 }
             } else if (unit.attackCooldown <= 0) {
                 unit.attackCooldown = 20;

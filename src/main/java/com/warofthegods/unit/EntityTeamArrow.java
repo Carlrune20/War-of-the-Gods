@@ -30,6 +30,9 @@ public class EntityTeamArrow extends EntityArrow {
     /** Whether it was loosed high in an arrow rain, which takes longer to come down. */
     private boolean volley;
 
+    /** Whether it has come down in a block yet. */
+    private boolean landed;
+
     public EntityTeamArrow(World world) {
         super(world);
         canBePickedUp = 0;
@@ -166,6 +169,11 @@ public class EntityTeamArrow extends EntityArrow {
     @Override
     public void onUpdate() {
         super.onUpdate();
+        // An arrow rain's arrow that comes down on an enemy building does it some damage.
+        if (volley && !landed && arrowShake > 0 && !worldObj.isRemote) {
+            landed = true;
+            ArrowRain.landed(this);
+        }
         // Arrows that stuck or flew off are not worth keeping around.
         // A volley's arrows fly high and long before they come down.
         int life = volley ? 300 : 100;
