@@ -15,7 +15,10 @@ import com.warofthegods.world.BiomeWilderness;
  */
 public class WorldProviderReplay extends WorldProvider {
 
-    static final String SAVE_FOLDER = "warofthegods-replay";
+    /** Where in the world folder the map being watched is rebuilt; only scratch, never where replays are kept. */
+    static final String SAVE_FOLDER = "replay-map";
+    /** What older versions called that folder. */
+    static final String OLD_SAVE_FOLDER = "warofthegods-replay";
     private static final long NOON = 6000;
     private static final long MIDNIGHT = 18000;
 

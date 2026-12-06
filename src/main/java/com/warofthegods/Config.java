@@ -1280,7 +1280,8 @@ public class Config {
             "folder",
             replays,
             replayFolder,
-            "Folder replays are saved in, relative to the server's folder unless absolute. Kept outside the world"
+            "Folder replays are saved in and played from, relative to the game's folder unless absolute: the server's"
+                + " folder on a dedicated server, the client's game folder in singleplayer. Kept outside the world"
                 + " folder, as each new game's world replaces the last.");
         replayKeep = configuration.getInt(
             "keep",
