@@ -285,10 +285,12 @@ public final class GuiRts extends GuiScreen {
         moved = false;
         box = button == 0 && client.placing == null
             && !client.lighting
+            && !client.raining
             && panels.state()
                 .myTeam() != null;
         attackBox = button == 1 && client.placing == null
             && !client.lighting
+            && !client.raining
             && !client.selectedFighters()
                 .isEmpty();
     }
@@ -416,7 +418,30 @@ public final class GuiRts extends GuiScreen {
         client.stopPlacing();
         client.stopLighting();
         client.attackMoving = true;
+        client.raining = false;
         client.showToast("Attack move: click where to go", false);
+    }
+
+    /**
+     * Starts picking where the selected archers rain arrows: the next left click, on ground the team can see and in
+     * their reach. Right click or Escape calls it off.
+     */
+    void startArrowRain() {
+        if (client.selectedRainers()
+            .isEmpty()) {
+            RtsState.TeamInfo team = panels.state()
+                .myTeam();
+            client.showToast(
+                team != null && team.upgrades.contains("arrow_rain") ? "Select archers or Sagittare first"
+                    : "Research arrow rain at the archery range first",
+                true);
+            return;
+        }
+        client.stopPlacing();
+        client.stopLighting();
+        client.attackMoving = false;
+        client.raining = true;
+        client.showToast("Arrow rain: click where the arrows come down", false);
     }
 
     @Override
@@ -431,6 +456,8 @@ public final class GuiRts extends GuiScreen {
         if (key == Keyboard.KEY_ESCAPE) {
             if (client.attackMoving) {
                 client.attackMoving = false;
+            } else if (client.raining) {
+                client.raining = false;
             } else if (client.placing != null) {
                 client.stopPlacing();
             } else if (client.lighting) {
@@ -464,6 +491,8 @@ public final class GuiRts extends GuiScreen {
             } else if (key == Keyboard.KEY_SPACE && !client.selectedFighters()
                 .isEmpty()) {
                     startAttackMove();
+                } else if (key == Keyboard.KEY_X) {
+                    startArrowRain();
                 } else if (key == Keyboard.KEY_Q) {
                     camera.turn(-1);
                 } else if (key == Keyboard.KEY_E) {
@@ -600,6 +629,10 @@ public final class GuiRts extends GuiScreen {
             panels.mouseY = mc.displayHeight - Mouse.getY() - 1;
         }
         widgets.clear();
+        // Where an arrow rain would come down, for its arcs to be drawn there.
+        client.rainAim = client.raining && !panels.overPanel(panels.guiX(panels.mouseX), panels.guiY(panels.mouseY))
+            ? orders.groundUnder(panels.mouseX, panels.mouseY)
+            : null;
         GL11.glDisable(GL11.GL_LIGHTING);
         GL11.glEnable(GL11.GL_BLEND);
         OpenGlHelper.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, 1, 0);

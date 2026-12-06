@@ -45,6 +45,7 @@ import com.warofthegods.replay.ReplayRecorder;
 import com.warofthegods.rts.Commanders;
 import com.warofthegods.rts.EntitySimCommander;
 import com.warofthegods.rts.SimCommanders;
+import com.warofthegods.unit.ArrowRain;
 import com.warofthegods.unit.EntityUnit;
 import com.warofthegods.unit.Hunting;
 import com.warofthegods.unit.Prayer;
@@ -574,6 +575,8 @@ public final class WebMap {
         message.add("trees", game == null ? new JsonArray() : treesJson(game));
         message.add("settlements", game == null ? new JsonArray() : settlementsJson(game));
         message.add("mines", game == null ? new JsonArray() : minesJson(game));
+        message.add("volleys", game == null || world == null ? new JsonArray() : volleysJson(world));
+        message.addProperty("rainRange", round(ArrowRain.reach()));
         return message;
     }
 
@@ -714,6 +717,31 @@ public final class WebMap {
         return buildings;
     }
 
+    /**
+     * Arrow rains under way: whose, where they are to come down and about how far round, whether the archers have
+     * drawn, when every other team sees the spot flash red, and seconds until the first arrows go.
+     */
+    private static JsonArray volleysJson(WorldServer world) {
+        JsonArray volleys = new JsonArray();
+        long now = world.getTotalWorldTime();
+        for (ArrowRain.Volley volley : ArrowRain.active()) {
+            JsonObject json = new JsonObject();
+            json.addProperty("id", volley.id);
+            json.addProperty("team", volley.teamId);
+            json.addProperty("x", round(volley.x));
+            json.addProperty("y", round(volley.y));
+            json.addProperty("z", round(volley.z));
+            json.addProperty("radius", round(volley.radius));
+            json.addProperty("scatter", round(volley.scatter));
+            if (volley.isCharging()) {
+                json.addProperty("charging", true);
+                json.addProperty("loosesIn", round(volley.ticksToLoose(now) / 20.0));
+            }
+            volleys.add(json);
+        }
+        return volleys;
+    }
+
     /** Every loaded unit: where it is, how it is doing and what it is up to. */
     private static JsonArray unitsJson() {
         JsonArray units = new JsonArray();
@@ -804,6 +832,18 @@ public final class WebMap {
                 if (unit.isCarving()) {
                     json.addProperty("carving", true);
                 }
+            }
+            ArrowRain.Volley volley = unit.getVolley();
+            if (volley != null) {
+                // The arrow rain it is on (see "volleys").
+                json.addProperty("volley", volley.id);
+            }
+            if (unit.getRainShots() > 0) {
+                // Arrows it has loosed in arrow rains so far, which replays count to show new ones flying.
+                json.addProperty("rainShots", unit.getRainShots());
+            }
+            if (unit.getRainCooldown() > 0) {
+                json.addProperty("rainCooldown", unit.getRainCooldown());
             }
             if (unit.getTargetId() != null) {
                 json.addProperty(

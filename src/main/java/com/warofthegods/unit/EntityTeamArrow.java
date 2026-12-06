@@ -27,6 +27,9 @@ public class EntityTeamArrow extends EntityArrow {
 
     private String teamId = "";
 
+    /** Whether it was loosed high in an arrow rain, which takes longer to come down. */
+    private boolean volley;
+
     public EntityTeamArrow(World world) {
         super(world);
         canBePickedUp = 0;
@@ -91,14 +94,24 @@ public class EntityTeamArrow extends EntityArrow {
      * about damage when it hits; a crit adds up to half again.
      */
     public void aim(Entity target, double damage) {
+        aim(target, damage, 0);
+    }
+
+    /**
+     * As {@link #aim(Entity, double)}, aiming loosely: the spot it goes for strays from the target at random, by
+     * spread blocks for each block away as the spread of a bell curve, half as much up and down.
+     */
+    public void aim(Entity target, double damage, double spread) {
         double height = target instanceof EntityLivingBase ? target.height * 0.6 : 0.5;
         double dx = target.posX - posX;
         double dz = target.posZ - posZ;
-        double ticks = Math.sqrt(dx * dx + dz * dz) / SPEED;
+        double flat = Math.sqrt(dx * dx + dz * dz);
+        double ticks = flat / SPEED;
+        double stray = spread * flat;
         aimAt(
-            target.posX + target.motionX * ticks,
-            target.boundingBox.minY + height,
-            target.posZ + target.motionZ * ticks,
+            target.posX + target.motionX * ticks + rand.nextGaussian() * stray,
+            target.boundingBox.minY + height + rand.nextGaussian() * stray * 0.5,
+            target.posZ + target.motionZ * ticks + rand.nextGaussian() * stray,
             damage);
     }
 
@@ -111,6 +124,26 @@ public class EntityTeamArrow extends EntityArrow {
         setThrowableHeading(dx, dy + flat * flat * 0.0032, dz, SPEED, 1);
         setDamage(damage / SPEED);
         setIsCritical(true);
+    }
+
+    /**
+     * Looses it high in an arrow rain with the motion given, to do about damage where it comes down at the speed it
+     * lands at. It is no crit: a volley is many arrows.
+     */
+    public void rain(double mx, double my, double mz, double damage, double landingSpeed) {
+        motionX = mx;
+        motionY = my;
+        motionZ = mz;
+        float flat = (float) Math.sqrt(mx * mx + mz * mz);
+        prevRotationYaw = rotationYaw = (float) (Math.atan2(mx, mz) * 180 / Math.PI);
+        prevRotationPitch = rotationPitch = (float) (Math.atan2(my, flat) * 180 / Math.PI);
+        setDamage(damage / Math.max(0.5, landingSpeed));
+        setIsCritical(false);
+        volley = true;
+    }
+
+    public boolean isVolley() {
+        return volley;
     }
 
     /** A copy of this arrow flying on from x, y, z, as when it passes a friend by. */
@@ -126,6 +159,7 @@ public class EntityTeamArrow extends EntityArrow {
         arrow.setDamage(getDamage());
         arrow.setIsCritical(getIsCritical());
         arrow.setFlaming(isFlaming());
+        arrow.volley = volley;
         return arrow;
     }
 
@@ -133,7 +167,9 @@ public class EntityTeamArrow extends EntityArrow {
     public void onUpdate() {
         super.onUpdate();
         // Arrows that stuck or flew off are not worth keeping around.
-        if (!worldObj.isRemote && (ticksExisted > 100 || arrowShake > 0 && ticksExisted > 40)) {
+        // A volley's arrows fly high and long before they come down.
+        int life = volley ? 300 : 100;
+        if (!worldObj.isRemote && (ticksExisted > life || arrowShake > 0 && ticksExisted > life - 60)) {
             setDead();
         }
     }

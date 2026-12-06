@@ -62,6 +62,35 @@ fully drawn bow, trailing crit sparks: 6 damage before upgrades, and up to half 
   more than 12, a second row fills the gaps.
 - Their arrows fly on past friends.
 - Archers shoot at buildings too, taking 5 off with each arrow.
+- Archers from the archery range aim a little loosely: where each arrow goes strays at random from the target, more the
+  farther it is (about a third of a block either way at 16 blocks), so some arrows miss. Steady aim, at the archery
+  range, cuts that to about a block in ten at 16 blocks, close to a player's bow. Heroes, aviansie, centaurs and other
+  shooters aim true.
+- Each draw runs a few ticks short or long at random, so archers ordered together loose round the same time but not
+  all on one tick.
+
+## Arrow rain
+
+With the arrow rain upgrade from the archery range, archers can rain arrows on a far spot. Sagittare can always do it
+by himself.
+
+1. Select archers (and Sagittare), press **Arrow rain** on the bar or **X** in the in-game view, then click the ground.
+   The spot has to be one your team can see, and within about 90 blocks of the archers over flat ground (a player's
+   fully drawn bow shooting steeply up); from high ground they reach a little farther. While you pick, the arcs the
+   arrows would fly are drawn from where each archer would stand to where it would aim, with a ring round about where
+   they would land and their reach round the archers. Right-click or Escape calls it off; shift-click keeps picking.
+2. They form up round where they stand, facing the spot, in the formation picked on the bar.
+3. Once all are in place (or after 10 seconds, with whoever is), they draw and hold for **5 seconds**. From that moment
+   **every other team sees the spot flash red**, and has those seconds and the arrows' flight (2 to 4 seconds) to get
+   out from under it.
+4. Then each archer looses 2 arrows, Sagittare 9, one after another with a small random wait first and between
+   them. The arrows go up steeply and come down round the spot in roughly the shape the archers stood in, scattered
+   more the farther it is (with steady aim, less). They hit as hard as the archers' normal arrows, without crits.
+5. Each archer, and Sagittare, then needs **20 seconds** before it can loose arrow rain again. The button shows how
+   long is left.
+
+Ordering them anything else on the way calls their part off. Arrow rain shows in replays: the archers draw, the arrows
+fly, and the spot flashes red as it did in the game. Server owners can change the reach with `arrowRainRange`.
 
 ## Cavalry
 

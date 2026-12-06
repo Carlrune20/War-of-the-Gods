@@ -182,6 +182,15 @@ public final class RtsState {
         public String stance = "defensive";
         /** The protection prayer it has up: melee, missiles, magic or none. */
         public String prayer = "none";
+        /** The arrow rain it is on, or 0; seconds until it can loose another. */
+        public int volley;
+        public int rainCooldown;
+
+        /** Whether it can loose arrow rain, when its team has the upgrade where it needs it: archers and Sagittare. */
+        public boolean rains(TeamInfo team) {
+            return "sagittare".equals(kind)
+                || "archer".equals(kind) && team != null && team.upgrades.contains("arrow_rain");
+        }
 
         /** Whether it gathers and carries resources home: a worker, or Bandos's slave. */
         public boolean isWorker() {
@@ -323,6 +332,22 @@ public final class RtsState {
         public String view;
     }
 
+    /**
+     * An arrow rain under way: whose, where it is to come down and about how far round, and once the archers have
+     * drawn, seconds until the first arrows go.
+     */
+    public static final class VolleyInfo {
+
+        public int id;
+        public String team;
+        public double x;
+        public double y;
+        public double z;
+        public double radius;
+        public boolean charging;
+        public double loosesIn;
+    }
+
     public final Map<String, TeamInfo> teamsById = new HashMap<>();
     public final Map<String, UnitInfo> units = new LinkedHashMap<>();
     public final Map<String, PlayerInfo> players = new LinkedHashMap<>();
@@ -331,6 +356,10 @@ public final class RtsState {
     public final List<TreeInfo> trees = new ArrayList<>();
     public final List<FeatureInfo> settlements = new ArrayList<>();
     public final List<FeatureInfo> mines = new ArrayList<>();
+    /** Arrow rains under way. */
+    public final List<VolleyInfo> volleys = new ArrayList<>();
+    /** Farthest arrow rain reaches over flat ground. */
+    public double rainRange = 90;
     /** Entity id to unit, player or mob. */
     public final Map<Integer, Thing> byEntityId = new HashMap<>();
     /** The viewer's UUID, from the server. */
@@ -454,6 +483,7 @@ public final class RtsState {
         trees.clear();
         settlements.clear();
         mines.clear();
+        volleys.clear();
         byEntityId.clear();
     }
 
@@ -581,6 +611,8 @@ public final class RtsState {
             info.torches = unit.has("torches") ? unit.get("torches")
                 .getAsInt() : 0;
             info.queued = unit.has("queued") ? integer(unit, "queued") : 0;
+            info.volley = integer(unit, "volley");
+            info.rainCooldown = integer(unit, "rainCooldown");
             units.put(info.id, info);
             byEntityId.put(info.eid, info);
         }
@@ -646,6 +678,22 @@ public final class RtsState {
         }
         for (JsonElement element : array(json, "mines")) {
             mines.add(feature(element.getAsJsonObject()));
+        }
+        for (JsonElement element : array(json, "volleys")) {
+            JsonObject volley = element.getAsJsonObject();
+            VolleyInfo info = new VolleyInfo();
+            info.id = integer(volley, "id");
+            info.team = string(volley, "team");
+            info.x = number(volley, "x");
+            info.y = number(volley, "y");
+            info.z = number(volley, "z");
+            info.radius = number(volley, "radius");
+            info.charging = bool(volley, "charging");
+            info.loosesIn = number(volley, "loosesIn");
+            volleys.add(info);
+        }
+        if (json.has("rainRange")) {
+            rainRange = number(json, "rainRange");
         }
     }
 

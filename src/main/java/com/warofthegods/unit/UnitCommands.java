@@ -44,6 +44,8 @@ import com.warofthegods.world.GameWorld;
  *                                                    mine there
  *   {type: "units.light", units: [id...], x1, z1, x2, z2}  workers put torches in the dark parts of that area
  *   {type: "units.bombard", units: [id...], x, y, z}  trebuchets roll in range and throw a stone at that spot
+ *   {type: "units.volley", units: [id...], x, y, z, formation?, spread?}  archers with arrow rain, and Sagittare,
+ *       form up where they stand and rain arrows on that spot, in reach
  *   {type: "units.prayer", units: [id...], prayer}  melee, missiles, magic or none: Sir Tradigee's protection prayer
  *   {type: "units.stop", units: [id...]}        stop and guard where they stand
  *   {type: "units.follow", units: [id...], target: uuid, formation?}  follow a player of their team in formation
@@ -77,6 +79,7 @@ public final class UnitCommands {
         WebCommand.register("followers.attack", UnitCommands::followersAttack);
         WebCommand.register("units.kill", UnitCommands::kill);
         WebCommand.register("units.bombard", UnitCommands::bombard);
+        WebCommand.register("units.volley", UnitCommands::volley);
     }
 
     /** The viewer's team, or null after replying with why they cannot command units. */
@@ -626,6 +629,55 @@ public final class UnitCommands {
             .orderBombard(units, x, groundY, z);
         if (sent == 0) {
             request.replyError("Only trebuchets throw at a spot");
+            return;
+        }
+        ok(request, sent);
+    }
+
+    private static void volley(WebRequest request) {
+        Team team = commander(request);
+        List<EntityUnit> units = team == null ? null : ownUnits(request, team);
+        if (units == null) {
+            return;
+        }
+        Double x = doubleField(request.body, "x");
+        Double y = doubleField(request.body, "y");
+        Double z = doubleField(request.body, "z");
+        if (x == null || z == null) {
+            request.replyError("Where to?");
+            return;
+        }
+        if (!GameManager.getGame()
+            .isInside((int) Math.floor(x), (int) Math.floor(z))) {
+            request.replyError("That is outside the map");
+            return;
+        }
+        double groundY = y != null ? y
+            : GameWorld.getWorld()
+                .getHeightValue((int) Math.floor(x), (int) Math.floor(z));
+        Units.Formation formation = request.body.has("formation") ? Units.Formation.byId(
+            request.body.get("formation")
+                .getAsString())
+            : Units.Formation.BOX;
+        boolean able = false;
+        boolean resting = false;
+        for (EntityUnit unit : units) {
+            if (ArrowRain.canRain(unit.getKind(), team)) {
+                able = true;
+                resting |= unit.getRainCooldown() > 0;
+            }
+        }
+        if (!able) {
+            request.replyError(
+                team.has(com.warofthegods.game.Upgrade.ARROW_RAIN) ? "Only archers and Sagittare loose arrow rain"
+                    : "Research arrow rain at the archery range first");
+            return;
+        }
+        int sent = ArrowRain.order(units, x, groundY, z, formation, boolField(request.body, "spread"));
+        if (sent == 0) {
+            request.replyError(
+                resting ? "Arrow rain is not ready again yet"
+                    : "Too far: arrow rain reaches " + (int) ArrowRain.reach() + " blocks");
             return;
         }
         ok(request, sent);
