@@ -39,23 +39,24 @@ import com.google.gson.JsonParser;
 public final class ReplayFile {
 
     public static final String EXTENSION = ".wotgreplay";
-    public static final int FORMAT = 1;
+    public static final int FORMAT = 2;
 
     /** One line of a replay, kept as text until it is wanted. */
     public static final class Line {
 
         public final String type;
         public final long at;
-        private final String text;
+        /** The line as UTF-8, half what it takes as a String: a long game's replay holds a lot of them. */
+        private final byte[] text;
 
         Line(String type, long at, String text) {
             this.type = type;
             this.at = at;
-            this.text = text;
+            this.text = text.getBytes(StandardCharsets.UTF_8);
         }
 
         public JsonObject json() {
-            return new JsonParser().parse(text)
+            return new JsonParser().parse(new String(text, StandardCharsets.UTF_8))
                 .getAsJsonObject();
         }
     }

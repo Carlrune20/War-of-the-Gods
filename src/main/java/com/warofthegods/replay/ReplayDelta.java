@@ -16,7 +16,9 @@ import com.google.gson.JsonPrimitive;
  * <p>
  * A delta is {"s": {key: value}, "x": [key], "a": {key: {"u": [object], "r": [id]}}}. "s" holds the top-level values
  * that are new or changed, and "x" the ones that are gone. "a" holds, for each list of things (units, buildings,
- * teams...), the things that are new or changed, whole, under "u", and the ids of the ones that are gone under "r".
+ * teams...), the things that are new, whole, under "u", the things known by id or uuid that changed under "p", as
+ * their id or uuid with only the fields that changed and, under "-", the names of the fields they lost, and the ids of
+ * the ones that are gone under "r". Replays of format 1 have no "p": changed things are under "u" whole.
  * A thing is known by its "id", else its "uuid", else its "x", "y" and "z" (trees), else its place in the list. Any of
  * the three may be missing when empty. The viewer in app.js applies deltas the same way, in applyDelta().
  */
@@ -114,11 +116,22 @@ public final class ReplayDelta {
         Map<String, JsonElement> old = before == null ? new HashMap<>() : byKey(before);
         Map<String, JsonElement> now = byKey(after);
         JsonArray updated = new JsonArray();
+        JsonArray patched = new JsonArray();
         JsonArray removed = new JsonArray();
         for (Map.Entry<String, JsonElement> entry : now.entrySet()) {
             JsonElement was = old.get(entry.getKey());
-            if (was == null || !was.equals(entry.getValue())) {
+            if (was == null) {
                 updated.add(entry.getValue());
+            } else if (!was.equals(entry.getValue())) {
+                JsonObject patch = patch(
+                    was.getAsJsonObject(),
+                    entry.getValue()
+                        .getAsJsonObject());
+                if (patch == null) {
+                    updated.add(entry.getValue());
+                } else {
+                    patched.add(patch);
+                }
             }
         }
         for (String key : old.keySet()) {
@@ -126,17 +139,49 @@ public final class ReplayDelta {
                 removed.add(new JsonPrimitive(key));
             }
         }
-        if (updated.size() == 0 && removed.size() == 0 && before != null) {
+        if (updated.size() == 0 && patched.size() == 0 && removed.size() == 0 && before != null) {
             return null;
         }
         JsonObject changes = new JsonObject();
         if (updated.size() > 0) {
             changes.add("u", updated);
         }
+        if (patched.size() > 0) {
+            changes.add("p", patched);
+        }
         if (removed.size() > 0) {
             changes.add("r", removed);
         }
         return changes;
+    }
+
+    /**
+     * The fields of a thing that changed, with what it is known by, and the names of the ones it lost under "-"; null
+     * for a thing known only by where it is or its place in the list, which goes whole.
+     */
+    private static JsonObject patch(JsonObject was, JsonObject now) {
+        String keyField = now.has("id") ? "id" : now.has("uuid") ? "uuid" : null;
+        if (keyField == null || !was.has(keyField)) {
+            return null;
+        }
+        JsonObject patch = new JsonObject();
+        patch.add(keyField, now.get(keyField));
+        for (Map.Entry<String, JsonElement> entry : now.entrySet()) {
+            JsonElement old = was.get(entry.getKey());
+            if (old == null || !old.equals(entry.getValue())) {
+                patch.add(entry.getKey(), entry.getValue());
+            }
+        }
+        JsonArray lost = new JsonArray();
+        for (Map.Entry<String, JsonElement> entry : was.entrySet()) {
+            if (!now.has(entry.getKey())) {
+                lost.add(new JsonPrimitive(entry.getKey()));
+            }
+        }
+        if (lost.size() > 0) {
+            patch.add("-", lost);
+        }
+        return patch;
     }
 
     private static JsonArray applyList(JsonArray list, JsonObject changes) {
@@ -152,6 +197,32 @@ public final class ReplayDelta {
                 JsonObject thing = updated.get(i)
                     .getAsJsonObject();
                 things.put(key(thing, things.size()), thing);
+            }
+        }
+        if (changes.has("p")) {
+            for (JsonElement element : changes.getAsJsonArray("p")) {
+                JsonObject patch = element.getAsJsonObject();
+                String key = key(patch, -1);
+                JsonElement was = things.get(key);
+                // A copy, so states seen before, which may share the thing, stay as they were.
+                JsonObject thing = new JsonObject();
+                if (was != null && was.isJsonObject()) {
+                    for (Map.Entry<String, JsonElement> field : was.getAsJsonObject()
+                        .entrySet()) {
+                        thing.add(field.getKey(), field.getValue());
+                    }
+                }
+                for (Map.Entry<String, JsonElement> field : patch.entrySet()) {
+                    if (!"-".equals(field.getKey())) {
+                        thing.add(field.getKey(), field.getValue());
+                    }
+                }
+                if (patch.has("-")) {
+                    for (JsonElement lost : patch.getAsJsonArray("-")) {
+                        thing.remove(lost.getAsString());
+                    }
+                }
+                things.put(key, thing);
             }
         }
         JsonArray result = new JsonArray();

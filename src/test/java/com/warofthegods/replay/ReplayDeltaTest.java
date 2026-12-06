@@ -62,12 +62,27 @@ class ReplayDeltaTest {
         JsonObject delta = ReplayDelta.diff(before, after);
 
         assertEquals(
-            1,
+            json("{\"p\":[{\"id\":\"b\",\"x\":4}]}"),
             delta.getAsJsonObject("a")
-                .getAsJsonObject("units")
-                .getAsJsonArray("u")
-                .size());
+                .getAsJsonObject("units"));
         assertFalse(delta.has("s"));
+    }
+
+    @Test
+    void changedThingsCarryOnlyWhatChanged() {
+        JsonObject before = json("{\"units\":[{\"id\":\"a\",\"x\":1,\"z\":5,\"fighting\":true,\"kind\":\"archer\"}]}");
+        JsonObject after = json("{\"units\":[{\"id\":\"a\",\"x\":2,\"z\":5,\"kind\":\"archer\"}]}");
+        JsonObject kept = json(before.toString());
+
+        JsonObject delta = ReplayDelta.diff(before, after);
+        ReplayDelta.apply(before, delta);
+
+        assertEquals(
+            json("{\"p\":[{\"id\":\"a\",\"x\":2,\"-\":[\"fighting\"]}]}"),
+            delta.getAsJsonObject("a")
+                .getAsJsonObject("units"));
+        assertEquals(after, before);
+        assertEquals(json("{\"units\":[{\"id\":\"a\",\"x\":1,\"z\":5,\"fighting\":true,\"kind\":\"archer\"}]}"), kept);
     }
 
     @Test

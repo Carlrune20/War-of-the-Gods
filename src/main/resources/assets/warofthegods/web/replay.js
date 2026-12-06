@@ -73,6 +73,16 @@
                 for (const thing of changes.u || []) {
                     things.set(thingKey(thing, things.size), thing);
                 }
+                // Format 2: changed things carry only the fields that changed, and under "-" the ones they lost.
+                for (const patch of changes.p || []) {
+                    const key = thingKey(patch, -1);
+                    const thing = Object.assign({}, things.get(key), patch);
+                    delete thing["-"];
+                    for (const lost of patch["-"] || []) {
+                        delete thing[lost];
+                    }
+                    things.set(key, thing);
+                }
                 state[key] = [...things.values()];
             }
         }
