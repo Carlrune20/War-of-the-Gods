@@ -257,10 +257,11 @@ public class Config {
     public static int explosionProtection = 2;
     /**
      * Health an enemy building loses to a trebuchet's stone bursting on it, and damage an enemy unit takes from one
-     * bursting at its feet; both less toward the edge of the burst, which reaches trebuchetBlast blocks.
+     * bursting at its feet, enough to kill a warrior it lands on; both less toward the edge of the burst, which reaches
+     * trebuchetBlast blocks, so spread-out units lose far less to it than packed ones.
      */
     public static int trebuchetBuildingDamage = 250;
-    public static int trebuchetUnitDamage = 16;
+    public static int trebuchetUnitDamage = 28;
     public static int trebuchetBlast = 3;
     /**
      * Whether a trebuchet's stone blows a crater in the ground as TNT does. Off by default: craters by rivers fill with

@@ -62,7 +62,7 @@ public final class UnitFighting {
      */
     private static final int TREBUCHET_AIM = 30;
 
-    public static final int TREBUCHET_RELEASE = 8;
+    public static final int TREBUCHET_RELEASE = 4;
 
     public static final int TREBUCHET_RELOAD = 160;
 

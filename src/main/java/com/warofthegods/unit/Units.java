@@ -63,6 +63,8 @@ public final class Units {
     /** Blocks between units standing in formation, and how many times that in a spread formation. */
     private static final double SPACING = 1.6;
     private static final double SPREAD = 2;
+    /** How wide a man is drawn; units drawn wider stand as much further apart. */
+    private static final double MAN_WIDTH = 0.6;
     /** Most archers in one row when they line up to shoot. */
     private static final int ARCHERS_PER_ROW = 12;
 
@@ -529,6 +531,7 @@ public final class Units {
         List<List<double[]>> rows = rows(formation, units.size());
         List<EntityUnit> ranked = new ArrayList<>(units);
         ranked.sort(Comparator.comparingInt(Units::rank));
+        double[][] layout = layout(rows, ranked, spacing);
         int next = 0;
         for (int r = 0; r < rows.size() && next < ranked.size(); r++) {
             List<double[]> slots = rows.get(r);
@@ -539,15 +542,17 @@ public final class Units {
             row.sort(Comparator.comparingDouble(unit -> from.get(unit)[0] * sideX + from.get(unit)[1] * sideZ));
             // A short last row stands in the middle.
             int offset = (slots.size() - row.size()) / 2;
+            double across = layout[r][0];
+            double ahead = layout[r][1];
             for (int i = 0; i < row.size(); i++) {
                 double[] slot = slots.get(offset + i);
-                double slotX = x + rx * slot[0] * spacing + fx * slot[1] * spacing;
-                double slotZ = z + rz * slot[0] * spacing + fz * slot[1] * spacing;
+                double slotX = x + rx * slot[0] * across + fx * ahead;
+                double slotZ = z + rz * slot[0] * across + fz * ahead;
                 if (game != null) {
                     slotX = Math.max(game.getMinX() + 0.5, Math.min(game.getMaxX() + 0.5, slotX));
                     slotZ = Math.max(game.getMinZ() + 0.5, Math.min(game.getMaxZ() + 0.5, slotZ));
                 }
-                go.accept(row.get(i), new double[] { slotX, slotZ, slot[0] * spacing, slot[1] * spacing, fx, fz });
+                go.accept(row.get(i), new double[] { slotX, slotZ, slot[0] * across, ahead, fx, fz });
             }
         }
     }
@@ -598,12 +603,11 @@ public final class Units {
         double rx = -fz;
         double rz = fx;
         List<List<double[]>> rows = rows(formation, units.size());
-        double front = rows.isEmpty() || rows.get(0)
-            .isEmpty() ? 0
-                : rows.get(0)
-                    .get(0)[1];
         List<EntityUnit> ranked = new ArrayList<>(units);
         ranked.sort(Comparator.comparingInt(Units::rank));
+        double[][] layout = layout(rows, ranked, spacing);
+        // A front row wider than men stands back from the player by the more.
+        double front = layout.length == 0 ? 0 : layout[0][1] + (layout[0][0] - spacing) / 2;
         int next = 0;
         for (int r = 0; r < rows.size() && next < ranked.size(); r++) {
             List<double[]> slots = rows.get(r);
@@ -614,7 +618,7 @@ public final class Units {
             for (int i = 0; i < row.size(); i++) {
                 double[] slot = slots.get(offset + i);
                 row.get(i)
-                    .orderFollow(leader, slot[0] * spacing, FOLLOW_GAP + (front - slot[1]) * spacing);
+                    .orderFollow(leader, slot[0] * layout[r][0], FOLLOW_GAP + front - layout[r][1]);
             }
         }
     }
@@ -659,6 +663,45 @@ public final class Units {
         return player == null || player.isDead
             || Commanders.get()
                 .isCommanding(id) ? null : player;
+    }
+
+    /**
+     * For each row of the ranked units, how far apart they stand across it and how far ahead of the middle it
+     * stands, both in blocks. Rows of men stand the spacing apart; a row with something drawn wider, as a demon or a
+     * trebuchet, stands as much further apart as it is wider than a man, so big units keep the gap men do instead of
+     * crowding into one another, and the rows behind and ahead make room for it.
+     */
+    static double[][] layout(List<List<double[]>> rows, List<EntityUnit> ranked, double spacing) {
+        double[] widths = new double[rows.size()];
+        int next = 0;
+        for (int r = 0; r < rows.size(); r++) {
+            int end = Math.min(ranked.size(), next + rows.get(r)
+                .size());
+            widths[r] = spacing;
+            for (EntityUnit unit : ranked.subList(next, end)) {
+                float drawn = EntityUnit.hitWidth(unit.getKind(), unit.getWatchedEliteTier());
+                widths[r] = Math.max(widths[r], drawn - MAN_WIDTH + spacing);
+            }
+            next = end;
+        }
+        return layout(widths);
+    }
+
+    /** Rows that stand so far apart across, as {across, ahead of the middle}, front row first. */
+    static double[][] layout(double[] widths) {
+        double[][] layout = new double[widths.length][2];
+        double ahead = 0;
+        for (int r = 0; r < widths.length; r++) {
+            if (r > 0) {
+                ahead -= (widths[r - 1] + widths[r]) / 2;
+            }
+            layout[r][0] = widths[r];
+            layout[r][1] = ahead;
+        }
+        for (double[] row : layout) {
+            row[1] -= ahead / 2;
+        }
+        return layout;
     }
 
     /** Warriors and knights first, then archers, then workers. */

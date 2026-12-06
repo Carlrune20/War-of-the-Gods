@@ -55,8 +55,8 @@ final class RenderTrebuchet {
      * Ticks the swing takes, coming upright as the stone goes (see {@link EntityUnit#TREBUCHET_RELEASE}); ticks it
      * rocks at the top after; and ticks before the next throw by which it is wound down and loaded again.
      */
-    private static final float SWING = 9;
-    private static final float ROCK = 10;
+    private static final float SWING = 4.5F;
+    private static final float ROCK = 8;
     private static final float LOADED_BEFORE = 10;
     /** Pennant pole and cloth, in the frame's blocks. */
     private static final double POLE_BOTTOM = 10;

@@ -27,7 +27,10 @@ Units sent somewhere line up there in the formation picked on the bar, facing th
 - **Box** (the default), **line** (wide) or **wedge**
 - warriors in front, archers behind them, and workers at the back
 - with **Spread** toggled on, twice as far apart, in any of the three: less bunched up, and
-  they cover more ground
+  they cover more ground, and a trebuchet's stone hits fewer of them at once
+- big units, such as demons, ogres and trebuchets, stand as much further apart as they are wider than a man, and the
+  rows around them make room, so they keep the same gap men do. Anywhere they stand, units are pushed out from inside
+  a demon or a trebuchet instead of crowding into it
 
 Units going far plan their whole way first, around lakes, cliffs, trees and buildings, and walk it a stretch at a time.
 A unit with a wall between it and where it is going plans its way too, however near: round the end of the wall, through
