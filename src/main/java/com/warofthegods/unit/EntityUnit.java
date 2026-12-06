@@ -176,8 +176,6 @@ public class EntityUnit extends EntityCreature {
     private static final Item[] HOES = { Items.stone_hoe, Items.iron_hoe, Items.diamond_hoe };
     /** How far archers shoot, before upgrades. */
     public static final double ARCHER_RANGE = 14;
-    /** How far archers shoot at buildings. */
-    static final double ARCHER_BUILDING_RANGE = 9;
 
     private static final int WATCH_COLOR = 20;
     private static final int WATCH_KIND = 21;
@@ -1303,7 +1301,7 @@ public class EntityUnit extends EntityCreature {
             return true;
         }
         Building building = Units.get()
-            .findEnemyBuildingNear(this, kind.ranged ? ARCHER_BUILDING_RANGE : GUARD_RANGE, !aiControlled);
+            .findEnemyBuildingNear(this, kind.ranged ? archerRange() : GUARD_RANGE, !aiControlled);
         if (building != null) {
             order = Order.ATTACK_BUILDING;
             buildingId = building.id;
@@ -1976,10 +1974,8 @@ public class EntityUnit extends EntityCreature {
     }
 
     double buildingReach() {
-        if (kind.isSiege()) {
-            return archerRange();
-        }
-        return kind.ranged ? ARCHER_BUILDING_RANGE : Buildings.REACH;
+        // Archers shoot buildings from as far as they shoot enemies.
+        return kind.ranged ? archerRange() : Buildings.REACH;
     }
 
     /** How far an archer shoots, with its team's upgrades; Armadyl's archers see and shoot farther. */

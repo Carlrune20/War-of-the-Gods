@@ -11,6 +11,7 @@ import com.warofthegods.ai.AiPlayers;
 import com.warofthegods.block.ModBlocks;
 import com.warofthegods.building.BuildingCommands;
 import com.warofthegods.building.Buildings;
+import com.warofthegods.building.PlayerSiege;
 import com.warofthegods.command.CommandRts;
 import com.warofthegods.command.Lobby;
 import com.warofthegods.command.TeamCommands;
@@ -219,6 +220,11 @@ public class WarOfTheGods {
             .register(new Followers());
         ForgeChunkManager.setForcedChunkLoadingCallback(this, units.chunkLoadingCallback());
         MinecraftForge.EVENT_BUS.register(new Combat());
+        PlayerSiege playerSiege = new PlayerSiege();
+        MinecraftForge.EVENT_BUS.register(playerSiege);
+        FMLCommonHandler.instance()
+            .bus()
+            .register(playerSiege);
         MinecraftForge.EVENT_BUS.register(new LeaderFights());
         MinecraftForge.EVENT_BUS.register(new Ground.Events());
         MinecraftForge.EVENT_BUS.register(silverlight);
