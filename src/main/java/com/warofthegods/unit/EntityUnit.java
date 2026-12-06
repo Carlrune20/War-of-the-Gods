@@ -10,6 +10,7 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.EntityAISwimming;
 import net.minecraft.entity.ai.attributes.IAttributeInstance;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
@@ -39,6 +40,7 @@ import com.warofthegods.game.Team;
 import com.warofthegods.game.UnitKind;
 import com.warofthegods.game.Upgrade;
 import com.warofthegods.rts.AttackAlerts;
+import com.warofthegods.rts.Commanders;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -261,6 +263,10 @@ public class EntityUnit extends EntityCreature {
     private boolean commanded;
     /** The player it follows, and its place behind them: blocks to their right and behind them. */
     private UUID leaderId;
+    /** Whether it left following the player to fight with them, and goes back to following once the fight is done. */
+    private boolean followAfter;
+    /** Blocks from that player past which it gives up the chase, further for a target the player pointed it at. */
+    private double followLeash;
     private double followAcross;
     private double followBehind;
     /** The march it is on in formation with others, or null; and its pace, a share of its own, while it leads one. */
@@ -1176,6 +1182,7 @@ public class EntityUnit extends EntityCreature {
         breakingId = 0;
         march = null;
         pace = 1;
+        followAfter = false;
     }
 
     /** The march it is on in formation with others, or null. */
@@ -1212,6 +1219,10 @@ public class EntityUnit extends EntityCreature {
                 engage(next);
                 return true;
             }
+        }
+        if (followAfter && Units.leader(worldObj, leaderId) != null) {
+            resumeFollow();
+            return true;
         }
         if (attackMove) {
             order = Order.MOVE;
@@ -1344,6 +1355,9 @@ public class EntityUnit extends EntityCreature {
         showHeld();
     }
 
+    /** Blocks from the player it follows past which a follower fighting with them gives up the chase. */
+    private static final double FOLLOW_CHASE = 24;
+
     /** Where it stands while following, as x, z; null when the player it follows is gone. */
     private double[] followSlot() {
         Entity leader = Units.leader(worldObj, leaderId);
@@ -1365,6 +1379,17 @@ public class EntityUnit extends EntityCreature {
             guardHere();
             return;
         }
+        if (kind.fights() && --scanTicks <= 0) {
+            scanTicks = 5;
+            EntityLivingBase enemy = enemyOfLeader();
+            if (enemy != null) {
+                // Into the fight with the player, and back behind them once it is done.
+                engage(enemy);
+                followAfter = true;
+                followLeash = FOLLOW_CHASE;
+                return;
+            }
+        }
         if (distanceTo(slot[0], slot[1]) < 0.8) {
             getNavigator().clearPathEntity();
             return;
@@ -1374,6 +1399,75 @@ public class EntityUnit extends EntityCreature {
             planTicks = 10;
             navigation.walkToward(slot[0], slot[1]);
         }
+    }
+
+    /**
+     * What the player it follows is fighting, the enemy they hit or that hit them a moment ago, when that is no friend
+     * of its team and is near them; else null.
+     */
+    private EntityLivingBase enemyOfLeader() {
+        Entity leader = Units.leader(worldObj, leaderId);
+        EntityLivingBase enemy = leader == null ? null : LeaderFights.enemyOf(leader);
+        if (enemy == null || enemy == this || enemy.getDistanceSqToEntity(leader) > FOLLOW_CHASE * FOLLOW_CHASE) {
+            return null;
+        }
+        if (enemy instanceof EntityPlayer && (((EntityPlayer) enemy).capabilities.isCreativeMode || Commanders.get()
+            .isCommanding(enemy.getUniqueID()))) {
+            return null;
+        }
+        Game game = GameManager.getGame();
+        Team own = game == null ? null : game.getTeam(teamId);
+        Team other = game == null ? null : Units.teamOf(game, enemy);
+        return own != null && other != null && !game.areEnemies(own, other) ? null : enemy;
+    }
+
+    /** Whether, fighting alongside the player it follows, it has chased its enemy too far from them. */
+    private boolean chasedTooFar() {
+        Entity leader = Units.leader(worldObj, leaderId);
+        EntityLivingBase current = target;
+        return leader == null || current != null && current.getDistanceSqToEntity(leader) > followLeash * followLeash;
+    }
+
+    /** Blocks from the player a follower goes after what the player pointed it at. */
+    private static final double ORDERED_CHASE = 96;
+
+    /** The player it follows, also while it is off fighting alongside them; null when it follows no one. */
+    public UUID getFollowedPlayer() {
+        return order == Order.FOLLOW || followAfter ? leaderId : null;
+    }
+
+    /** Leaves following the player to attack the enemy they pointed at, and follows them again once it is down. */
+    void attackForLeader(EntityLivingBase enemy) {
+        engage(enemy);
+        followAfter = true;
+        followLeash = ORDERED_CHASE;
+    }
+
+    /**
+     * Leaves following the player to attack the enemy building they pointed at, and follows them again once it is
+     * down.
+     */
+    void attackBuildingForLeader(Building building) {
+        order = Order.ATTACK_BUILDING;
+        buildingId = building.id;
+        target = null;
+        targetId = null;
+        defending = false;
+        startOrder();
+        followAfter = true;
+        followLeash = ORDERED_CHASE;
+    }
+
+    /** Back to following the player in its place, the fight done. */
+    private void resumeFollow() {
+        order = Order.FOLLOW;
+        followAfter = false;
+        target = null;
+        targetId = null;
+        defending = false;
+        hasSpot = false;
+        planTicks = 0;
+        getNavigator().clearPathEntity();
     }
 
     void guardHere() {
@@ -1604,6 +1698,15 @@ public class EntityUnit extends EntityCreature {
                 tickMove();
                 break;
             case ATTACK:
+                if (followAfter && chasedTooFar()) {
+                    if (Units.leader(worldObj, leaderId) != null) {
+                        resumeFollow();
+                    } else {
+                        followAfter = false;
+                        fighting.tickAttack();
+                    }
+                    break;
+                }
                 fighting.tickAttack();
                 break;
             case BUILD:

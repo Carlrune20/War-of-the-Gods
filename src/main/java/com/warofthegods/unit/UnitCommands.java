@@ -74,6 +74,7 @@ public final class UnitCommands {
         WebCommand.register("units.stance", UnitCommands::stance);
         WebCommand.register("units.prayer", UnitCommands::prayer);
         WebCommand.register("units.follow", UnitCommands::follow);
+        WebCommand.register("followers.attack", UnitCommands::followersAttack);
         WebCommand.register("units.kill", UnitCommands::kill);
         WebCommand.register("units.bombard", UnitCommands::bombard);
     }
@@ -515,6 +516,68 @@ public final class UnitCommands {
                 formation == null ? Units.Formation.BOX : formation,
                 boolField(request.body, "spread"));
         ok(request, units.size());
+    }
+
+    /**
+     * Sends the warriors and archers following the player at what they look at, an enemy (by entity id) or the enemy
+     * building standing on a block (x, y, z); once it is down they follow the player again.
+     */
+    private static void followersAttack(WebRequest request) {
+        Team team = commander(request);
+        if (team == null) {
+            return;
+        }
+        Game game = GameManager.getGame();
+        WorldServer world = GameWorld.getWorld();
+        UUID player = request.viewer.getPlayer();
+        List<EntityUnit> followers = new ArrayList<>();
+        for (EntityUnit unit : Units.get()
+            .getUnits(team)) {
+            if (player.equals(unit.getFollowedPlayer()) && unit.getKind()
+                .fights()) {
+                followers.add(unit);
+            }
+        }
+        if (followers.isEmpty()) {
+            request.replyError("No warriors or archers are following you");
+            return;
+        }
+        Entity entity = request.body.has("entity") && world != null ? world.getEntityByID(
+            request.body.get("entity")
+                .getAsInt())
+            : null;
+        if (entity instanceof EntityLivingBase && entity.isEntityAlive()) {
+            Team other = Units.teamOf(game, entity);
+            if (other != null && !game.areEnemies(team, other)) {
+                request.replyError("That is no enemy");
+                return;
+            }
+            for (EntityUnit unit : followers) {
+                unit.attackForLeader((EntityLivingBase) entity);
+            }
+            ok(request, followers.size());
+            return;
+        }
+        Double x = doubleField(request.body, "x");
+        Double z = doubleField(request.body, "z");
+        Building building = null;
+        if (x != null && z != null) {
+            for (Building candidate : game.getBuildings()) {
+                if (candidate.covers(Math.floor(x) + 0.5, Math.floor(z) + 0.5, 0)) {
+                    building = candidate;
+                    break;
+                }
+            }
+        }
+        Team owner = building == null ? null : game.getTeam(building.team);
+        if (owner == null || !game.areEnemies(team, owner)) {
+            request.replyError("Look at an enemy unit or building");
+            return;
+        }
+        for (EntityUnit unit : followers) {
+            unit.attackBuildingForLeader(building);
+        }
+        ok(request, followers.size());
     }
 
     /** Workers sent to a carcass carve it; nobody else has anything to do there. */

@@ -77,7 +77,7 @@ out on a large map it draws a lot of blocks, which older phones may find slow.
 | Shift + number | Add the selection to that control group. |
 | Number | Select that control group. Press it again to move the camera to it. The groups also show on the bar. |
 | Right-click with only buildings selected | Set a rally point: units they train walk there. Right-click one of your units that is in a control group and new units join that group instead. Clear rally on the bar removes it. |
-| Right-click a player of your team, such as yourself | The selected units follow them, keeping the formation they were in, with a block of space between you and the front row. |
+| Right-click a player of your team, such as yourself | The selected units follow them, keeping the formation they were in, with a block of space between you and the front row. Their warriors and archers join the player's fights: they attack whatever the player hits, and whoever hits the player or their body, within 24 blocks of them, then fall back into place. |
 | All / Clear / Esc | Select all your units, or none. |
 | Right-click the ground | Send the selected units there, in the formation picked on the bar. |
 | Formation / Stance | With warriors or archers selected: how they line up where they are sent (box, line, wedge, and Spread to toggle them standing twice as far apart), and how they fight on their own (aggressive, defensive, hold, passive). See [Orders and combat](orders-and-combat.md). |
@@ -115,6 +115,11 @@ panels, buttons and tooltips as on the web map are drawn over the real world. No
 | B | The team menu, in the view or in person: join or leave a team. Ops click a player to move them, or fill or shuffle the teams. While no game is running, B opens the new game lobby for ops. |
 | T or / | Chat, without leaving the view. |
 | V, or Esc with nothing selected | Back to playing in person. |
+
+**Leading units in person.** Units you sent to follow you fight alongside you (see the table above). While you play
+in person, an icon in the bottom right corner of the screen shows each kind of unit following you, with how many of
+it there are. Look at an enemy unit or building, up to 64 blocks off, and press **Left Alt** (rebind it under
+Controls, War of the Gods) to send your warriors and archers at it. Once it is down, they come back and follow you.
 
 **Your body while you command.** Your body stays where you stood, in your skin, armor and gear, and everyone sees it: in
 the view, in person and on the web map.
