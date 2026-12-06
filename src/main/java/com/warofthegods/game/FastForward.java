@@ -106,6 +106,10 @@ public final class FastForward {
         if (paused) {
             if (stepTicks > 0) {
                 stepTicks--;
+                // A step runs as fast as the game was set to go, so thinking between steps is the only pause.
+                if (speed > 1) {
+                    stepTicks -= extraTicks(server, now, Math.min(speed - 1, stepTicks));
+                }
             }
             if (stepTicks == 0) {
                 hold(server);
@@ -120,20 +124,28 @@ public final class FastForward {
         if (speed <= 1) {
             return;
         }
+        extraTicks(server, now, speed - 1);
+    }
+
+    /** Runs up to so many game ticks more in this server tick, as many as fit in its time; how many it ran. */
+    private int extraTicks(MinecraftServer server, long now, long most) {
         long deadline = now + BUDGET_MS;
+        int ran = 0;
         running = true;
         try {
-            for (int i = 1; i < speed && System.currentTimeMillis() < deadline && server.isServerRunning(); i++) {
+            while (ran < most && System.currentTimeMillis() < deadline && server.isServerRunning()) {
                 FMLCommonHandler.instance()
                     .onPreServerTick();
                 server.updateTimeLightAndEntities();
                 FMLCommonHandler.instance()
                     .onPostServerTick();
                 ticksThisSecond++;
+                ran++;
             }
         } finally {
             running = false;
         }
+        return ran;
     }
 
     /** Runs nothing but console commands and connections until the game may go on. */

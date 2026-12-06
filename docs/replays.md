@@ -76,6 +76,7 @@ somewhere with `/rts commander <team> move x z` or `attack x z`. Between fights 
 They show in replays as players do, in what they hold and wear and with their prayer over their head.
 
 A game can also be played by hand, one decision at a time. `/rts fastforward pause` holds the game still while you
-think, `/rts fastforward step 20` lets twenty seconds play and holds it again, and `/rts fastforward 0.25` runs it at
+think, `/rts fastforward step 20` lets twenty seconds of game play (as fast as the speed set, so `/rts fastforward 5`
+first makes each step take a fifth of the time) and holds it again, and `/rts fastforward 0.25` runs it at
 a quarter speed. `/rts as <team> <command> <json>` gives a team the same orders its players give from the web map, and
 `/rts dumpstate` writes what the web map sees to `state.json`, so a script can read the field between steps.
