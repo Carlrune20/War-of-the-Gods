@@ -61,7 +61,8 @@ fully drawn bow, trailing crit sparks: 6 damage before upgrades, and up to half 
 - Ordered to attack, they first spread out in a line facing the target, a few blocks inside their range. If there are
   more than 12, a second row fills the gaps.
 - Their arrows fly on past friends.
-- Archers shoot at buildings too, taking 5 off with each arrow, or 8 with fire arrows. Warriors still do 10 a blow.
+- Archers shoot at buildings too, from as far as they shoot enemies, taking 5 off with each arrow, or 8 with fire
+  arrows, which fly in flames. Warriors still do 10 a blow.
 - Archers from the archery range aim a little loosely: where each arrow goes strays at random from the target, more the
   farther it is (about a third of a block either way at 16 blocks), so some arrows miss. Steady aim, at the archery
   range, cuts that to about a block in ten at 16 blocks, close to a player's bow. Heroes, aviansie, centaurs and other
@@ -84,11 +85,11 @@ by himself.
    **2 seconds**. From that moment
    **every other team sees the spot flash red**, and has those seconds and the arrows' flight (2 to 4 seconds) to get
    out from under it.
-4. Then each archer looses 2 arrows, Sagittare 9, one after another with a small random wait first and between
-   them. The arrows go up steeply and come down round the spot in roughly the shape the archers stood in, scattered
-   more the farther it is (with steady aim, less). They hit as hard as the archers' normal arrows, without crits, and like every
-   archer's arrow they land however recently the victim was hit, so every arrow that hits counts. One that comes down
-   on an enemy building takes 2 off it, 3 with fire arrows.
+4. Then each archer looses one arrow after a small random wait, so they do not all go at once; Sagittare looses 9,
+   one after another. The arrows go up steeply and come down round the spot in roughly the shape the archers stood
+   in, scattered more the farther it is (with steady aim, less). They hit half again as hard as the archers' normal
+   arrows, without crits, and like every archer's arrow they land however recently the victim was hit, so every arrow
+   that hits counts. One that comes down on an enemy building takes 2 off it, 3 with fire arrows.
 5. Each archer, and Sagittare, then needs **10 seconds** before it can loose arrow rain again. The button shows how
    long is left.
 

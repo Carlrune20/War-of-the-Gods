@@ -20,7 +20,7 @@ import com.warofthegods.game.Upgrade;
 
 /**
  * Arrow rain: archers sent to loose a volley high over a far spot form up facing it, draw and hold for two seconds,
- * then let fly a couple of arrows each, one after another and not all at once. The arrows come down round the spot in
+ * then let fly an arrow each, harder hitting than their own, not all at once. The arrows come down round the spot in
  * roughly the shape the archers stood in, scattered more the farther it is. From the moment they draw, every other
  * team sees the spot flash red, and has those seconds and the arrows' flight to get out from under it. Each archer
  * then rests a while before it can loose another. Archers need the arrow rain upgrade from the archery range;
@@ -44,9 +44,12 @@ public final class ArrowRain {
     public static final int CHARGE_TICKS = 40;
 
     /** Arrows each archer looses, and Sagittare. */
-    static final int ARROWS = 2;
+    static final int ARROWS = 1;
 
     static final int SAGITTARE_ARROWS = 9;
+
+    /** How much harder an arrow rain's arrows hit than the archers' own. */
+    static final double DAMAGE_FACTOR = 1.5;
 
     /** Most ticks after the charge before an archer's first arrow, and the least and most between its arrows. */
     static final int FIRST_DELAY = 24;
@@ -495,7 +498,7 @@ public final class ArrowRain {
             return;
         }
         Team team = unit.team();
-        arrow.rain(go[0], go[1], go[2], unit.fighting.arrowDamage(), go[4]);
+        arrow.rain(go[0], go[1], go[2], unit.fighting.arrowDamage() * DAMAGE_FACTOR, go[4]);
         arrow.setFlaming(team != null && team.has(Upgrade.FIRE_ARROWS));
         unit.worldObj.spawnEntityInWorld(arrow);
         shots++;

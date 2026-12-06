@@ -159,11 +159,13 @@ Buildings have health. A building site starts with a tenth of it and gains the r
 
 - **Looking damaged.** As a building loses health it looks it. At three quarters, half and a quarter it shows holes,
   cracks, cobwebs and rubble.
-- **Enemy attacks.** Enemy warriors take 10 off with every hit, and archers 5 with every arrow. They do this when
+- **Enemy attacks.** Enemy warriors take 10 off with every hit, and archers 5 with every arrow (8 with fire arrows),
+  shooting from their full range. An arrow rain takes 2 off for every arrow that comes down on it (3 with fire arrows). They do this when
   ordered to, or on their own when an enemy building is near where they guard.
 - **Players.** Players cannot break a building's blocks. When an enemy player tries, the block stays and the building
   loses 5 health. The exception is blocks that break in a moment, such as torches, glass, beds, ladders and wool, which
-  do it no harm.
+  do it no harm. Mining an enemy building's block wears it down while you keep at it: 5 health a second with a
+  sword, 10 with a pickaxe. An enemy player's arrow that sticks in it takes 5 off, 8 if it is burning.
 - **Explosions.** Explosions, such as creepers going off, break nothing within 2 blocks of a building or building site.
   The building loses up to 120 health instead, the more the closer they go off.
 - **Fire.** Below half health a building smokes, and fires break out on it. Below a quarter it is ablaze. The fire is

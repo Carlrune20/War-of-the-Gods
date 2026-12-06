@@ -308,6 +308,9 @@ public final class UnitFighting {
                     } else {
                         EntityTeamArrow arrow = new EntityTeamArrow(unit.worldObj, unit);
                         arrow.aimAt(building.getCenterX(), building.groundY + 2, building.getCenterZ(), 0);
+                        Team shooter = unit.team();
+                        arrow.setFlaming(shooter != null && shooter.has(Upgrade.FIRE_ARROWS));
+                        arrow.setAxe(unit.kind.throwsAxes());
                         unit.worldObj.spawnEntityInWorld(arrow);
                         unit.playSound(
                             "random.bow",
@@ -378,7 +381,7 @@ public final class UnitFighting {
                 defend(enemy);
                 return;
             }
-            double buildingRange = unit.kind.ranged ? EntityUnit.ARCHER_BUILDING_RANGE
+            double buildingRange = unit.kind.ranged ? unit.archerRange()
                 : unit.stance == Stance.HOLD ? Buildings.REACH : EntityUnit.GUARD_RANGE;
             Building building = Units.get()
                 .findEnemyBuildingNear(unit, buildingRange, !unit.aiControlled);
