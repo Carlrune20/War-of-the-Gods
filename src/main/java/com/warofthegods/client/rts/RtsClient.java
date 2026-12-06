@@ -164,6 +164,9 @@ public final class RtsClient {
     public boolean lighting;
     /** Whether the next click sends the selected warriors and archers on an attack move. */
     public boolean attackMoving;
+    /** Whether the next click picks where the selected archers rain arrows; and the ground under the mouse, or null. */
+    public boolean raining;
+    public double[] rainAim;
     /** The first corner of that area, x, y, z, once clicked; null before. */
     public double[] lightCorner;
     final Minimap minimap = new Minimap();
@@ -492,6 +495,9 @@ public final class RtsClient {
         if (attackMoving && selectedFighters().isEmpty()) {
             attackMoving = false;
         }
+        if (raining && selectedRainers().isEmpty()) {
+            raining = false;
+        }
     }
 
     /** The selected warriors and archers. */
@@ -504,6 +510,19 @@ public final class RtsClient {
             }
         }
         return fighters;
+    }
+
+    /** The selected units of the viewer's that can loose arrow rain, ready or not. */
+    public Set<String> selectedRainers() {
+        Set<String> rainers = new LinkedHashSet<>();
+        RtsState.TeamInfo team = state.myTeam();
+        for (String id : selected) {
+            RtsState.UnitInfo unit = state.units.get(id);
+            if (unit != null && state.isMine(unit) && unit.rains(team)) {
+                rainers.add(id);
+            }
+        }
+        return rainers;
     }
 
     /** The selected trebuchets. */

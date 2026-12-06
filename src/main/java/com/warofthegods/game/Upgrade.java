@@ -14,7 +14,8 @@ import java.util.Map;
  * mining, which lets workers dig quarries, runite pickaxes. Siege weapons at the armory let a stronghold build
  * trebuchets. Each is
  * researched once and lasts the game. Armadyl's teams research his eye and keen sight at the observatory, updrafts at
- * the roost, his armour for aviansie at the eyrie, divine law at his temple and his crossbows at the armory. Ids are
+ * the roost, his armour for aviansie at the eyrie, divine law at his temple and his crossbows at the armory. Archers
+ * learn steady aim and then arrow rain at the archery range. Ids are
  * stored in save data, so only add new values.
  */
 public enum Upgrade {
@@ -94,7 +95,13 @@ public enum Upgrade {
         400, 60),
     DIVINE_LAW("divine_law", "Divine law",
         "Armadyl grants favor for slaying anyone who attacked your team in the last 60 seconds, not 30",
-        BuildingType.ARMADYL_TEMPLE, 3, null, 300, 0, 300, 60);
+        BuildingType.ARMADYL_TEMPLE, 3, null, 300, 0, 300, 60),
+    STEADY_AIM("steady_aim", "Steady aim", "Archers aim truer: their arrows stray far less from what they shoot at",
+        BuildingType.ARCHERY_RANGE, 2, null, 50, 100, 50, 35),
+    ARROW_RAIN("arrow_rain", "Arrow rain",
+        "Archers can loose arrow rain: formed up, they draw for 5 seconds, then rain arrows on a far spot you can see; "
+            + "every other team sees the spot flash red as they draw",
+        BuildingType.ARCHERY_RANGE, 3, "steady_aim", 100, 200, 250, 60);
 
     public final String id;
     public final String displayName;

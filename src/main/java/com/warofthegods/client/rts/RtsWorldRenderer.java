@@ -1,6 +1,8 @@
 package com.warofthegods.client.rts;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import net.minecraft.block.Block;
@@ -14,12 +16,16 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL14;
 
 import com.warofthegods.building.Schematic;
+import com.warofthegods.unit.ArrowArc;
+import com.warofthegods.unit.ArrowRain;
+import com.warofthegods.unit.Units;
 
 /**
  * What the RTS view draws into the world, after Minecraft has drawn it: building outlines in their team's colour,
  * a see-through copy of the building being placed, rings in their team's colour under selected units with a yellow
- * line to where each is headed, the last order's marker and the edge of the map. Lines show faintly through what is
- * in front of them, so selected units stay visible behind a hill.
+ * line to where each is headed, the last order's marker and the edge of the map; while picking where archers rain
+ * arrows, the arcs the arrows would fly, and where an arrow rain of another team is about to come down, flashing red.
+ * Lines show faintly through what is in front of them, so selected units stay visible behind a hill.
  */
 public final class RtsWorldRenderer {
 
@@ -30,6 +36,10 @@ public final class RtsWorldRenderer {
     private static final float[] RANGE = { 1, 0.85F, 0.35F };
     private static final float[] BORDER = { 1, 0.32F, 0.24F };
     private static final float[] GHOST = { 0.93F, 0.91F, 0.86F };
+    /** Where another team's arrow rain is about to come down. */
+    private static final float[] DANGER = { 1, 0.12F, 0.08F };
+    /** Most archers whose arcs are drawn while picking where they rain arrows. */
+    private static final int MAX_ARCS = 40;
     /** How solid the building being placed looks. */
     private static final float GHOST_ALPHA = 0.55F;
 
@@ -160,6 +170,16 @@ public final class RtsWorldRenderer {
             }
             tessellator.draw();
         }
+        // Where other teams' arrow rains will come down, flashing red, seen through hills.
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
+        tessellator.startDrawingQuads();
+        for (RtsState.VolleyInfo volley : state.volleys) {
+            if (warns(volley)) {
+                disc(volley.x, volley.z, volley.radius, DANGER, 0.12F + 0.22F * flash());
+            }
+        }
+        tessellator.draw();
+        GL11.glEnable(GL11.GL_DEPTH_TEST);
         GL11.glDepthMask(true);
 
         GL11.glLineWidth(2.5F);
@@ -278,8 +298,142 @@ public final class RtsWorldRenderer {
                     alpha * (float) (1 - age));
             }
         }
+        volleys(alpha);
+        rainPreview(alpha);
         border(alpha);
         tessellator.draw();
+    }
+
+    /**
+     * Whether the viewer is warned of an arrow rain: from the moment the archers draw, everyone but the team loosing
+     * it, watchers and replays included.
+     */
+    private boolean warns(RtsState.VolleyInfo volley) {
+        RtsState.TeamInfo mine = client.state.myTeam();
+        return volley.charging && (mine == null || !mine.id.equals(volley.team));
+    }
+
+    /** From 0 to 1 and back, about three times a second, faster as the arrows are about to go. */
+    private static float flash() {
+        double t = System.currentTimeMillis() / 1000.0;
+        return (float) (0.5 + 0.5 * Math.sin(t * Math.PI * 2 * 3));
+    }
+
+    /** Rings round where arrow rains come down: flashing red for other teams', the team's own colour for its own. */
+    private void volleys(float alpha) {
+        RtsState state = client.state;
+        float flash = flash();
+        for (RtsState.VolleyInfo volley : state.volleys) {
+            if (warns(volley)) {
+                groundRing(volley.x, volley.z, volley.radius, DANGER, alpha * (0.45F + 0.55F * flash));
+                groundRing(volley.x, volley.z, volley.radius * 0.5, DANGER, alpha * (0.3F + 0.5F * flash));
+            } else if (state.myTeam() != null && state.myTeam().id.equals(volley.team)) {
+                RtsState.TeamInfo team = state.teamsById.get(volley.team);
+                groundRing(volley.x, volley.z, volley.radius, team == null ? ATTACK : rgb(team.color), alpha * 0.8F);
+            }
+        }
+    }
+
+    /**
+     * While picking where the selected archers rain arrows: how far they reach, the arcs their arrows would fly from
+     * where they would form up to where they would come down, and about how far round those land. Green in reach and
+     * where the team sees, red otherwise.
+     */
+    private void rainPreview(float alpha) {
+        double[] aim = client.rainAim;
+        if (!client.raining || aim == null) {
+            return;
+        }
+        RtsState state = client.state;
+        List<RtsState.UnitInfo> rainers = new ArrayList<>();
+        for (String id : client.selectedRainers()) {
+            RtsState.UnitInfo unit = state.units.get(id);
+            if (unit.rainCooldown <= 0) {
+                rainers.add(unit);
+            }
+        }
+        if (rainers.isEmpty()) {
+            return;
+        }
+        double[][] from = new double[rainers.size()][];
+        for (int i = 0; i < rainers.size(); i++) {
+            from[i] = new double[] { rainers.get(i).x, rainers.get(i).z };
+        }
+        double[] center = ArrowRain.center(from);
+        double distance = Math.hypot(aim[0] - center[0], aim[2] - center[1]);
+        boolean ok = distance <= state.rainRange && client.fog.isVisible(aim[0], aim[2]);
+        float[] color = ok ? SELECTED : ATTACK;
+        rangeRing(center[0], center[1], state.rainRange, alpha * 0.6F);
+        double[][] places = ArrowRain
+            .layout(from, aim[0], aim[2], Units.Formation.byId(client.formation), client.spread);
+        RtsState.TeamInfo team = state.myTeam();
+        double scatter = ArrowRain.scatter(
+            Math.max(ArrowRain.MIN_RANGE, distance),
+            team != null && team.upgrades.contains("steady_aim"));
+        double farthest = 0;
+        int step = Math.max(1, (rainers.size() + MAX_ARCS - 1) / MAX_ARCS);
+        for (int i = 0; i < places.length; i++) {
+            double[] place = places[i];
+            farthest = Math.max(farthest, Math.hypot(place[2] - aim[0], place[3] - aim[2]));
+            double fromY = client.groundHeight(place[0], place[1]) + 1.5;
+            double toY = client.groundHeight(place[2], place[3]) + 0.1;
+            if (i % step != 0) {
+                continue;
+            }
+            ring(place[0], fromY - 1.4, place[1], 0.45, color, alpha * 0.8F);
+            List<double[]> arc = ArrowArc.path(place[0], fromY, place[1], place[2], toY, place[3], 3);
+            if (arc.isEmpty()) {
+                line(place[0], fromY, place[1], place[2], toY, place[3], ATTACK, alpha * 0.5F);
+                continue;
+            }
+            for (int p = 1; p < arc.size(); p++) {
+                double[] a = arc.get(p - 1);
+                double[] b = arc.get(p);
+                line(a[0], a[1], a[2], b[0], b[1], b[2], color, alpha * 0.7F);
+            }
+        }
+        groundRing(aim[0], aim[2], farthest + scatter * 2, color, alpha);
+    }
+
+    /** A ring following the ground. */
+    private void groundRing(double x, double z, double radius, float[] color, float alpha) {
+        int segments = Math.max(24, Math.min(96, (int) (radius * 4)));
+        double lastX = x + radius;
+        double lastZ = z;
+        double lastY = client.groundHeight(lastX, lastZ) + 0.2;
+        for (int i = 1; i <= segments; i++) {
+            double a = 2 * Math.PI * i / segments;
+            double nextX = x + Math.cos(a) * radius;
+            double nextZ = z + Math.sin(a) * radius;
+            double nextY = client.groundHeight(nextX, nextZ) + 0.2;
+            line(lastX, lastY, lastZ, nextX, nextY, nextZ, color, alpha);
+            lastX = nextX;
+            lastY = nextY;
+            lastZ = nextZ;
+        }
+    }
+
+    /** A filled disc following the ground, as quads. */
+    private void disc(double x, double z, double radius, float[] color, float alpha) {
+        int segments = 32;
+        int rings = Math.max(2, Math.min(8, (int) (radius / 2)));
+        tessellator.setColorRGBA_F(color[0], color[1], color[2], alpha);
+        for (int r = 0; r < rings; r++) {
+            double r0 = radius * r / rings;
+            double r1 = radius * (r + 1) / rings;
+            for (int i = 0; i < segments; i++) {
+                double a = 2 * Math.PI * i / segments;
+                double b = 2 * Math.PI * (i + 1) / segments;
+                vertex(x + Math.cos(a) * r0, z + Math.sin(a) * r0);
+                vertex(x + Math.cos(a) * r1, z + Math.sin(a) * r1);
+                vertex(x + Math.cos(b) * r1, z + Math.sin(b) * r1);
+                vertex(x + Math.cos(b) * r0, z + Math.sin(b) * r0);
+            }
+        }
+    }
+
+    private void vertex(double x, double z) {
+        tessellator.addVertex(x, client.groundHeight(x, z) + 0.15, z);
     }
 
     /** The edge of the map near the camera, along the ground. */

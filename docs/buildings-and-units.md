@@ -130,6 +130,8 @@ the team has that one.
 | Iron swords | Armory | Warriors carry iron swords and hit 2 harder |
 | Runite swords | Armory, Tier III, after iron swords | Warriors carry runite swords and hit 2 harder again |
 | Fletching | Armory | Archers and towers shoot 1 harder and 4 farther |
+| Steady aim | Archery range, Tier II, for 50 Food, 100 Wood and 50 Gold | Archers aim truer: their arrows stray far less from what they shoot at |
+| Arrow rain | Archery range, Tier III, after steady aim, for 100 Food, 200 Wood and 250 Gold | Archers can loose arrow rain on a far spot (see [Orders and combat](orders-and-combat.md#arrow-rain)) |
 | Fire arrows | Armory, Tier II, after fletching | Archers' arrows set enemies they hit on fire for a few seconds; they never set the team or its allies alight |
 | Padded armor | Armory | Warriors and archers have 6 more health, and wear leather in their team's colour |
 | Plate armor | Armory, Tier II, after padded armor | Warriors and archers have 8 more health, and wear iron |

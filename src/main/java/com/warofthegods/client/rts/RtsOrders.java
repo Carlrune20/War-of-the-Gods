@@ -11,6 +11,7 @@ import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.util.MathHelper;
 
 import com.google.gson.JsonObject;
+import com.warofthegods.unit.ArrowRain;
 import com.warofthegods.unit.Trees;
 
 /**
@@ -217,6 +218,14 @@ final class RtsOrders {
             }
             return;
         }
+        if (gui.client.raining) {
+            if (button == 1) {
+                gui.client.raining = false;
+            } else if (button == 0) {
+                arrowRain(px, py);
+            }
+            return;
+        }
         GuiRts.Hit hit = entityAt(px, py);
         if (gui.client.attackMoving && (button == 0 || button == 1)) {
             gui.client.attackMoving = false;
@@ -396,6 +405,55 @@ final class RtsOrders {
     private String lastClickId;
 
     private long lastClickTime;
+
+    /**
+     * Has the selected archers rain arrows on the ground clicked, if the team sees it and it is in their reach; with
+     * shift held it keeps picking for the next ones.
+     */
+    private void arrowRain(int px, int py) {
+        double[] ground = groundUnder(px, py);
+        if (ground == null) {
+            return;
+        }
+        RtsState state = gui.panels.state();
+        List<String> ready = new ArrayList<>();
+        List<double[]> from = new ArrayList<>();
+        for (String id : gui.client.selectedRainers()) {
+            RtsState.UnitInfo unit = state.units.get(id);
+            if (unit.rainCooldown <= 0) {
+                ready.add(id);
+                from.add(new double[] { unit.x, unit.z });
+            }
+        }
+        if (ready.isEmpty()) {
+            gui.client.showToast("Arrow rain is not ready again yet", true);
+            return;
+        }
+        if (!gui.client.fog.isVisible(ground[0], ground[2])) {
+            gui.client.showToast("Arrow rain only falls where you can see", true);
+            return;
+        }
+        double[] center = ArrowRain.center(from.toArray(new double[0][]));
+        if (Math.hypot(ground[0] - center[0], ground[2] - center[1]) > state.rainRange) {
+            gui.client.showToast("Too far: arrow rain reaches " + (int) state.rainRange + " blocks", true);
+            return;
+        }
+        gui.client.raining = GuiScreen.isShiftKeyDown();
+        gui.client.mark(ground[0], ground[1], ground[2], true);
+        JsonObject body = RtsControlGroups.unitsBody(ready);
+        body.addProperty("x", ground[0]);
+        body.addProperty("y", ground[1]);
+        body.addProperty("z", ground[2]);
+        body.addProperty("formation", gui.client.formation);
+        body.addProperty("spread", gui.client.spread);
+        int count = ready.size();
+        gui.client.command(
+            "units.volley",
+            body,
+            reply -> gui.client.showToast(
+                count == 1 ? "Forming up to rain arrows" : count + " forming up to rain arrows",
+                false));
+    }
 
     /** Ctrl and right-click has the selected trebuchets throw a stone at the ground clicked, wherever it is. */
     private boolean bombard(int px, int py) {

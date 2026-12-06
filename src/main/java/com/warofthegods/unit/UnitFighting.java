@@ -57,6 +57,23 @@ public final class UnitFighting {
     private static final int ARCHER_REST = 10;
 
     /**
+     * Most ticks an archer's draw runs short or long, at random each shot, so archers ordered together loose round the
+     * same time but not all on one tick.
+     */
+    static final int SHOT_JITTER = 4;
+
+    /**
+     * How far an archer's arrow strays from where it aims, as the spread of a bell curve in blocks for each block to
+     * the target; less once its team has steady aim from the archery range. A player's bow strays about 0.0075.
+     */
+    static final double AIM_SPREAD = 0.02;
+
+    static final double STEADY_AIM_SPREAD = 0.006;
+
+    /** Ticks this draw takes, picked when it starts. */
+    private int drawLength = DRAW_TICKS;
+
+    /**
      * A trebuchet takes aim for so many ticks, lets the arm swing, lets the stone go so many ticks into the swing, and
      * winds the arm back down for so many ticks after a throw before it can aim again.
      */
@@ -112,8 +129,11 @@ public final class UnitFighting {
         unit.drewThisTick = true;
         if (unit.drawTicks == 0) {
             unit.setDrawing(true);
+            drawLength = unit.kind.isSiege() ? TREBUCHET_AIM
+                : DRAW_TICKS + unit.getRNG()
+                    .nextInt(SHOT_JITTER * 2 + 1) - SHOT_JITTER;
         }
-        if (++unit.drawTicks < (unit.kind.isSiege() ? TREBUCHET_AIM : DRAW_TICKS)) {
+        if (++unit.drawTicks < drawLength) {
             return false;
         }
         unit.drawTicks = 0;
@@ -417,11 +437,9 @@ public final class UnitFighting {
         EntityTeamArrow arrow = new EntityTeamArrow(unit.worldObj, unit);
         arrow.aim(
             victim,
-            Config.archerDamage + unit.kind.extraArrowDamage
-                + (team != null && team.has(Upgrade.FLETCHING) ? 1 : 0)
-                + (unit.kind == UnitKind.ARCHER && team != null && team.has(Upgrade.ARMADYL_CROSSBOWS) ? 2 : 0)
-                + (shootsFromAbove(victim) ? 1 : 0)
-                + (unit.kind == UnitKind.KREEARRA && unit.wings.lieutenantLives() ? LIEUTENANT_BONUS : 0));
+            arrowDamage() + (shootsFromAbove(victim) ? 1 : 0)
+                + (unit.kind == UnitKind.KREEARRA && unit.wings.lieutenantLives() ? LIEUTENANT_BONUS : 0),
+            aimSpread());
         arrow.setFlaming(team != null && team.has(Upgrade.FIRE_ARROWS));
         if (unit.kind.throwsAxes()) {
             // An axe-thrower throws the axe in its hand, with a swing of its arm.
@@ -441,6 +459,26 @@ public final class UnitFighting {
             1.0F,
             1.0F / (unit.getRNG()
                 .nextFloat() * 0.4F + 0.8F));
+    }
+
+    /** The damage of the unit's arrows, with its team's upgrades. */
+    double arrowDamage() {
+        Team team = unit.team();
+        return Config.archerDamage + unit.kind.extraArrowDamage
+            + (team != null && team.has(Upgrade.FLETCHING) ? 1 : 0)
+            + (unit.kind == UnitKind.ARCHER && team != null && team.has(Upgrade.ARMADYL_CROSSBOWS) ? 2 : 0);
+    }
+
+    /**
+     * How far the unit's arrows stray for each block to the target: archers from the archery range aim loosely until
+     * their team has steady aim; heroes and everyone else aim true.
+     */
+    double aimSpread() {
+        if (unit.kind != UnitKind.ARCHER) {
+            return 0;
+        }
+        Team team = unit.team();
+        return team != null && team.has(Upgrade.STEADY_AIM) ? STEADY_AIM_SPREAD : AIM_SPREAD;
     }
 
     /** Casts a spell at the victim: now and then a curse it is not already under, otherwise a strike. */

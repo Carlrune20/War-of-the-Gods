@@ -80,7 +80,9 @@ public class EntityUnit extends EntityCreature {
         /** A worker mining a gold mine, or carrying the gold to a store. */
         MINE,
         /** A trebuchet rolling in range of a spot to throw a stone at it, once. */
-        BOMBARD
+        BOMBARD,
+        /** An archer forming up, drawing and loosing its part of an arrow rain. */
+        VOLLEY
     }
 
     /** How a unit fights when it has no orders to: how far it looks for enemies and how far it chases them. */
@@ -333,6 +335,8 @@ public class EntityUnit extends EntityCreature {
     final UnitFighting fighting = new UnitFighting(this);
     final UnitNavigation navigation = new UnitNavigation(this);
     final UnitFlight wings = new UnitFlight(this);
+    /** Its part in an arrow rain. */
+    final ArrowRain rain = new ArrowRain(this);
 
     public EntityUnit(World world) {
         super(world);
@@ -863,6 +867,9 @@ public class EntityUnit extends EntityCreature {
                 return new double[] { goalX, goalZ };
             case BOMBARD:
                 return distanceTo(goalX, goalZ) <= archerRange() ? null : new double[] { goalX, goalZ };
+            case VOLLEY:
+                return rain.volley == null || rain.volley.isCharging() || distanceTo(rain.spotX, rain.spotZ) < 1 ? null
+                    : new double[] { rain.spotX, rain.spotZ };
             case ATTACK:
                 return target == null ? null : new double[] { target.posX, target.posZ };
             case BUILD:
@@ -1052,6 +1059,32 @@ public class EntityUnit extends EntityCreature {
         targetId = null;
         defending = false;
         startOrder();
+    }
+
+    /** Sends it to its place in an arrow rain, there to draw with the others and loose its arrows. */
+    void orderVolley(ArrowRain.Volley volley) {
+        dropPlans();
+        order = Order.VOLLEY;
+        rain.volley = volley;
+        target = null;
+        targetId = null;
+        defending = false;
+        startOrder();
+    }
+
+    /** Seconds until it can loose another arrow rain, or 0. */
+    public int getRainCooldown() {
+        return rain.cooldownSeconds();
+    }
+
+    /** Arrows it has loosed in arrow rains, which replays count to show them flying. */
+    public int getRainShots() {
+        return rain.shots;
+    }
+
+    /** The arrow rain it is on, or null. */
+    public ArrowRain.Volley getVolley() {
+        return order == Order.VOLLEY ? rain.volley : null;
     }
 
     void orderAttackBuilding(Building building) {
@@ -1741,6 +1774,9 @@ public class EntityUnit extends EntityCreature {
             case BOMBARD:
                 fighting.tickBombard();
                 break;
+            case VOLLEY:
+                rain.tick();
+                break;
             default:
                 fighting.tickGuard();
         }
@@ -2212,7 +2248,8 @@ public class EntityUnit extends EntityCreature {
         // Nor is one throw at a spot.
         tag.setString(
             "Order",
-            defending || order == Order.FOLLOW || order == Order.BOMBARD ? Order.IDLE.name() : order.name());
+            defending || order == Order.FOLLOW || order == Order.BOMBARD || order == Order.VOLLEY ? Order.IDLE.name()
+                : order.name());
         tag.setInteger("TrainedAt", trainedAt);
         tag.setBoolean("AiControlled", aiControlled);
         tag.setDouble("GoalX", goalX);

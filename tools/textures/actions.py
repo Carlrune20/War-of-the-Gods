@@ -94,6 +94,8 @@ ITEMS = {
     "upgrade/armadyl_armour": ("mod", "items/armadyl_helmet.png"),
     "upgrade/armadyl_crossbows": ("mod", "items/armadyl_crossbow.png"),
     "upgrade/divine_law": "items/book_written.png",
+    "upgrade/steady_aim": "items/bow_pulling_2.png",
+    "upgrade/arrow_rain": ("tint", "items/arrow.png", (200, 60, 50)),
     # Taking a building up a level, or the town into the next age.
     "level": "items/experience_bottle.png",
     "gate": "items/door_wood.png",

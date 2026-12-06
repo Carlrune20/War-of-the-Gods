@@ -145,6 +145,11 @@ public class Config {
     /** Damage of an archer's arrow before upgrades; a crit adds up to half again, as for a player's full draw. */
     public static int archerDamage = 6;
     public static int towerShotTicks = 20;
+    /**
+     * Farthest archers loose arrow rain, in blocks over flat ground; it can be no farther than a player's fully drawn
+     * bow carries arrows up at the steep angle a volley goes at, about 90.
+     */
+    public static int arrowRainRange = 90;
     /** Arrows a knights' fortress shoots at once, each at another enemy, and how far it shoots. */
     public static int fortressArrows = 4;
     public static int fortressRange = 20;
@@ -535,6 +540,14 @@ public class Config {
             0,
             1000,
             "Damage of an archer's arrow, before upgrades; a crit adds up to half again, as for a player's full draw.");
+        arrowRainRange = configuration.getInt(
+            "arrowRainRange",
+            units,
+            arrowRainRange,
+            8,
+            200,
+            "Farthest archers loose arrow rain, in blocks over flat ground. It can be no farther than a player's fully "
+                + "drawn bow carries arrows up at the steep angle a volley goes at, about 90.");
         trainSeconds = configuration.getInt(
             "trainSeconds",
             units,

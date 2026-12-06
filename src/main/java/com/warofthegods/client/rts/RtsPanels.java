@@ -1116,6 +1116,7 @@ final class RtsPanels {
                 "Then click where to go: they fight any enemy they meet on the way",
                 shift -> gui.startAttackMove(),
                 true));
+        rainAction(actions);
         actions.add(label("Stance", 0xC8C8C8));
         for (String[] stance : STANCES) {
             boolean on = !mixed && stance[0].equals(common);
@@ -1126,6 +1127,43 @@ final class RtsPanels {
             }, true));
         }
         prayerActions(actions);
+    }
+
+    /**
+     * With archers of a team that has arrow rain, or Sagittare, selected: the button to pick where they rain arrows,
+     * showing how long until they can again.
+     */
+    private void rainAction(List<GuiRts.Widget> actions) {
+        RtsState state = state();
+        RtsState.TeamInfo team = state.myTeam();
+        int ready = 0;
+        int resting = 0;
+        int longest = 0;
+        for (String id : gui.client.selected) {
+            RtsState.UnitInfo unit = state.units.get(id);
+            if (unit == null || !state.isMine(unit) || !unit.rains(team)) {
+                continue;
+            }
+            if (unit.rainCooldown > 0) {
+                resting++;
+                longest = Math.max(longest, unit.rainCooldown);
+            } else {
+                ready++;
+            }
+        }
+        if (ready + resting == 0) {
+            return;
+        }
+        String tip = "Then click a spot you can see, up to " + (int) state.rainRange
+            + " blocks off: they form up, draw for 5 seconds and rain arrows on it, landing roughly in their shape."
+            + "\nEvery other team sees the spot flash red while they draw."
+            + (resting > 0 ? "\n" + resting + " not ready for " + longest + "s" : "");
+        actions.add(
+            button(
+                (gui.client.raining ? "» " : "") + "Arrow rain (X)" + (ready == 0 ? " " + longest + "s" : ""),
+                tip,
+                shift -> gui.startArrowRain(),
+                ready > 0));
     }
 
     private GuiRts.Widget withIcon(GuiRts.Widget widget, String icon) {

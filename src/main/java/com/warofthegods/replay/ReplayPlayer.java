@@ -52,6 +52,7 @@ import com.warofthegods.game.UnitKind;
 import com.warofthegods.game.Upgrade;
 import com.warofthegods.rts.Commanders;
 import com.warofthegods.rts.EntitySimCommander;
+import com.warofthegods.unit.ArrowArc;
 import com.warofthegods.unit.EntityReplayUnit;
 import com.warofthegods.unit.Prayer;
 import com.warofthegods.web.WebRequest;
@@ -116,6 +117,9 @@ public final class ReplayPlayer {
     private final Map<String, EntitySimCommander> commanders = new HashMap<>();
     /** When each archer was last shown loosing an arrow, in replay ticks. */
     private final Map<Integer, Long> lastShots = new HashMap<>();
+    /** Arrow rain arrows each archer was last seen to have loosed, and where its arrow rain comes down. */
+    private final Map<Integer, Integer> rainShots = new HashMap<>();
+    private final Map<Integer, double[]> rainTargets = new HashMap<>();
     /** The recorded gear each commander was last dressed in, so it is dressed again only when it changes. */
     private final Map<String, JsonArray> gearShown = new HashMap<>();
     private final Map<String, Team> teams = new LinkedHashMap<>();
@@ -1003,8 +1007,74 @@ public final class ReplayPlayer {
         world.spawnEntityInWorld(arrow);
     }
 
+    /** Most arrow rain arrows one archer is shown loosing at once, so a jump through the replay is no downpour. */
+    private static final int MOST_RAIN_ARROWS = 9;
+
+    /**
+     * An archer on an arrow rain draws and holds once the archers have drawn, and each arrow it looses since it was
+     * last seen flies high to come down round the spot; returns whether it is on one.
+     */
+    private boolean rain(EntityReplayUnit puppet, JsonObject unit) {
+        int id = puppet.getEntityId();
+        JsonObject volley = null;
+        if (unit.has("volley")) {
+            int volleyId = (int) number(unit, "volley");
+            for (JsonElement element : array(state, "volleys")) {
+                JsonObject each = element.getAsJsonObject();
+                if ((int) number(each, "id") == volleyId) {
+                    volley = each;
+                }
+            }
+        }
+        if (volley != null) {
+            rainTargets.put(
+                id,
+                new double[] { number(volley, "x"), number(volley, "y"), number(volley, "z"),
+                    number(volley, "scatter") });
+        }
+        int shots = (int) number(unit, "rainShots");
+        Integer seen = rainShots.put(id, shots);
+        double[] target = rainTargets.get(id);
+        if (seen != null && shots > seen && target != null) {
+            for (int i = 0; i < Math.min(MOST_RAIN_ARROWS, shots - seen); i++) {
+                rainArrow(puppet, target);
+            }
+        }
+        if (volley == null) {
+            return false;
+        }
+        puppet.act(volley.has("charging"), false);
+        return true;
+    }
+
+    /** One arrow of an arrow rain, flying high from the archer to come down round the spot; it hurts nothing. */
+    private void rainArrow(EntityReplayUnit archer, double[] target) {
+        java.util.Random random = archer.getRNG();
+        double fromY = archer.posY + archer.getEyeHeight() - 0.1;
+        double[] go = ArrowArc.launch(
+            archer.posX,
+            fromY,
+            archer.posZ,
+            target[0] + random.nextGaussian() * target[3],
+            target[1] + 0.5,
+            target[2] + random.nextGaussian() * target[3]);
+        if (go == null) {
+            return;
+        }
+        EntityArrow arrow = new EntityArrow(world, archer.posX, fromY, archer.posZ);
+        arrow.motionX = go[0];
+        arrow.motionY = go[1];
+        arrow.motionZ = go[2];
+        arrow.setDamage(0);
+        arrow.canBePickedUp = 0;
+        world.spawnEntityInWorld(arrow);
+    }
+
     /** Draws bows at far targets, and swings at near ones and at whatever a worker works on. */
     private void act(EntityReplayUnit puppet, JsonObject unit, Map<String, JsonObject> units, double x, double z) {
+        if (rain(puppet, unit)) {
+            return;
+        }
         String target = string(unit, "target");
         if (!target.isEmpty()) {
             JsonObject victim = units.get(target);
