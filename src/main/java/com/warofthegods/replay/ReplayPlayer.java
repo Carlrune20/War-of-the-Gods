@@ -15,6 +15,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import net.minecraft.command.ICommandSender;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.entity.projectile.EntityArrow;
 import net.minecraft.event.ClickEvent;
 import net.minecraft.event.HoverEvent;
 import net.minecraft.nbt.NBTTagCompound;
@@ -78,8 +79,8 @@ public final class ReplayPlayer {
     private static final int SKIP_SECONDS = 30;
     /** Blocks within which a unit striking at its target is close enough to swing at it. */
     private static final double REACH = 4;
-    /** Ticks between swings of a unit fighting or working. */
-    private static final int SWING_TICKS = 12;
+    /** Replay ticks between the arrows an archer is shown loosing. */
+    private static final int ARROW_TICKS = 30;
 
     private static ReplayPlayer current;
     /** A replay read on another thread, waiting for the server thread to start it. */
@@ -113,6 +114,8 @@ public final class ReplayPlayer {
     private final Map<String, EntityReplayUnit> puppets = new HashMap<>();
     /** Commanders, players' and simulated alike, by their uuid. */
     private final Map<String, EntitySimCommander> commanders = new HashMap<>();
+    /** When each archer was last shown loosing an arrow, in replay ticks. */
+    private final Map<Integer, Long> lastShots = new HashMap<>();
     /** The recorded gear each commander was last dressed in, so it is dressed again only when it changes. */
     private final Map<String, JsonArray> gearShown = new HashMap<>();
     private final Map<String, Team> teams = new LinkedHashMap<>();
@@ -946,9 +949,7 @@ public final class ReplayPlayer {
             }
             Prayer prayer = player.has("prayer") ? Prayer.byId(string(player, "prayer")) : null;
             body.showPrayer(prayer == null ? Prayer.NONE : prayer);
-            if (player.has("fighting") && (clock + body.getEntityId()) % SWING_TICKS == 0) {
-                body.swingItem();
-            }
+            body.setStriking(player.has("fighting"));
         }
     }
 
@@ -976,22 +977,50 @@ public final class ReplayPlayer {
         return puppet;
     }
 
+    /**
+     * Looses an arrow from an archer at what it fights every so often of replay time, to show the shooting; it only
+     * looks the part, flying about the right way and hurting nothing.
+     */
+    private void shoot(EntityReplayUnit archer, String targetId, JsonObject victim) {
+        Long last = lastShots.get(archer.getEntityId());
+        if (last != null && ticks - last < ARROW_TICKS && ticks >= last) {
+            return;
+        }
+        lastShots.put(archer.getEntityId(), (long) ticks);
+        EntityReplayUnit aimed = puppets.get(targetId);
+        EntityArrow arrow;
+        if (aimed != null && aimed.isEntityAlive()) {
+            arrow = new EntityArrow(world, archer, aimed, 1.6F, 8F);
+        } else {
+            arrow = new EntityArrow(world, archer.posX, archer.posY + archer.getEyeHeight() - 0.1, archer.posZ);
+            double dx = number(victim, "x") - archer.posX;
+            double dz = number(victim, "z") - archer.posZ;
+            double dy = number(victim, "y") + 1 - arrow.posY;
+            arrow.setThrowableHeading(dx, dy + Math.sqrt(dx * dx + dz * dz) * 0.2, dz, 1.6F, 8F);
+        }
+        arrow.setDamage(0);
+        arrow.canBePickedUp = 0;
+        world.spawnEntityInWorld(arrow);
+    }
+
     /** Draws bows at far targets, and swings at near ones and at whatever a worker works on. */
     private void act(EntityReplayUnit puppet, JsonObject unit, Map<String, JsonObject> units, double x, double z) {
-        boolean swingTime = (clock + puppet.getEntityId()) % SWING_TICKS == 0;
         String target = string(unit, "target");
         if (!target.isEmpty()) {
             JsonObject victim = units.get(target);
             double distance = victim == null ? REACH : Math.hypot(number(victim, "x") - x, number(victim, "z") - z);
             UnitKind kind = UnitKind.byId(string(unit, "kind"));
             boolean ranged = kind != null && kind.ranged && distance > REACH;
-            puppet.act(ranged, !ranged && distance <= REACH && swingTime);
+            puppet.act(ranged, !ranged && distance <= REACH);
+            if (ranged && victim != null && !kind.isCaster() && !kind.isSiege()) {
+                shoot(puppet, target, victim);
+            }
             return;
         }
         boolean working = unit.has("chopping") || unit.has("mining")
             || unit.has("carving")
             || unit.has("building") && "build".equals(string(unit, "order"));
-        puppet.act(false, working && swingTime);
+        puppet.act(false, working);
     }
 
     /** The teams as the replay shows them now, for their units' colors and the armor and tools of their upgrades. */
