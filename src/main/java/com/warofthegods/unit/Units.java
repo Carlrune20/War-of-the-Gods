@@ -675,8 +675,9 @@ public final class Units {
         double[] widths = new double[rows.size()];
         int next = 0;
         for (int r = 0; r < rows.size(); r++) {
-            int end = Math.min(ranked.size(), next + rows.get(r)
-                .size());
+            int count = rows.get(r)
+                .size();
+            int end = Math.min(ranked.size(), next + count);
             widths[r] = spacing;
             for (EntityUnit unit : ranked.subList(next, end)) {
                 float drawn = EntityUnit.hitWidth(unit.getKind(), unit.getWatchedEliteTier());
