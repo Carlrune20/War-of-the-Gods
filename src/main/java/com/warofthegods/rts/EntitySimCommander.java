@@ -64,6 +64,7 @@ public class EntitySimCommander extends EntityCommanderBody {
     private double toX, toY, toZ;
     private float toYaw;
     private int steps;
+    private boolean striking;
     /** What it does besides fighting: heal, shop, loot and pray. */
     final CommanderBrain brain = new CommanderBrain(this);
 
@@ -183,6 +184,8 @@ public class EntitySimCommander extends EntityCommanderBody {
     public void moveEntityWithHeading(float strafe, float forward) {
         if (!puppet) {
             super.moveEntityWithHeading(strafe, forward);
+        } else {
+            com.warofthegods.unit.EntityReplayUnit.swingLimbs(this);
         }
     }
 
@@ -233,6 +236,9 @@ public class EntitySimCommander extends EntityCommanderBody {
         }
         if (puppet) {
             updateArmSwingProgress();
+            if (striking && (ticksExisted + getEntityId()) % com.warofthegods.unit.EntityReplayUnit.SWING_TICKS == 0) {
+                swingItem();
+            }
             if (steps > 0) {
                 double share = 1.0 / steps;
                 float turn = net.minecraft.util.MathHelper.wrapAngleTo180_float(toYaw - rotationYaw);
@@ -358,8 +364,17 @@ public class EntitySimCommander extends EntityCommanderBody {
 
     public void setReplayHealth(float health) {
         if (getHealth() > 0) {
-            setHealth(Math.max(0.5F, Math.min(health, getMaxHealth())));
+            float now = Math.max(0.5F, Math.min(health, getMaxHealth()));
+            if (now < getHealth() - 0.01F) {
+                worldObj.setEntityState(this, (byte) 2);
+            }
+            setHealth(now);
         }
+    }
+
+    /** Whether a replay's commander keeps swinging its weapon, as it fights. */
+    public void setStriking(boolean striking) {
+        this.striking = striking;
     }
 
     @Override
