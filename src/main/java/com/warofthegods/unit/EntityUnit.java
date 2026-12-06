@@ -191,6 +191,8 @@ public class EntityUnit extends EntityCreature {
      * demon), 2 a black demon; well clear of the ids above for others to add to.
      */
     private static final int WATCH_ELITE = 29;
+    /** The shield it carries, for its look: 0 none, 1 plain, 2 a kiteshield, 3 a runite kiteshield. */
+    private static final int WATCH_SHIELD = 26;
     /**
      * Which look it wears, picked at random when it is trained, for kinds that come in several (see UnitLooks): a
      * number its kind's count of looks is taken from, so a kind may have more looks later and old units still wear one.
@@ -238,6 +240,10 @@ public class EntityUnit extends EntityCreature {
     private int prayerSwitchTicks;
     /** The tick a protected hit landed on, during which nothing knocks the unit back. */
     private int steadyTick = -1;
+    /** The tick it last swung at something, after which its shield is down for a moment. */
+    private int swungTick = -1000;
+    /** How much of the knockback of the hit being taken gets through its shield. */
+    private float knockbackShare = 1;
     /** Ticks in a row it has been on the move; a rider that has been for a while is hard to hit with arrows. */
     private int movingTicks;
     double goalX;
@@ -374,6 +380,7 @@ public class EntityUnit extends EntityCreature {
         dataWatcher.addObject(WATCH_ELITE, (byte) 0);
         dataWatcher.addObject(WATCH_THROWS, (byte) 0);
         dataWatcher.addObject(WATCH_LOOK, (byte) 0);
+        dataWatcher.addObject(WATCH_SHIELD, (byte) 0);
     }
 
     /** On a client, the look it wears, to be taken from its kind's count of looks (see UnitLooks). */
@@ -389,6 +396,11 @@ public class EntityUnit extends EntityCreature {
     /** On a client, whether its team has made it elite: an Elite Black Knight, a Justiciar or a greater demon. */
     public boolean isWatchedElite() {
         return getWatchedEliteTier() != 0;
+    }
+
+    /** On a client, the shield it carries: 0 none, 1 plain, 2 a kiteshield, 3 a runite kiteshield. */
+    public int getWatchedShield() {
+        return dataWatcher.getWatchableObjectByte(WATCH_SHIELD);
     }
 
     /** On a client, how far its team has made it elite: 0 not, 1 elite, 2 a black demon. */
@@ -617,10 +629,8 @@ public class EntityUnit extends EntityCreature {
     public void applyUpgrades(Team team) {
         double health = Config.unitHealth * kind.healthFactor;
         double damage = 1;
-        // Armor is for men and beasts; a trebuchet is timber.
-        if (kind.fights() && !kind.isSiege()) {
-            health += (team.has(Upgrade.PADDED_ARMOR) ? 6 : 0) + (team.has(Upgrade.PLATE_ARMOR) ? 8 : 0);
-        }
+        // Armor is for men and beasts; a trebuchet is timber. Most of what it does is take a share off blows.
+        health += Shields.armorHealth(kind, team);
         if (unarmed(kind, team)) {
             // A goblin's punch, which the swords upgrades do nothing for.
             damage = PUNCH_DAMAGE;
@@ -646,6 +656,10 @@ public class EntityUnit extends EntityCreature {
         if (getWatchedEliteTier() != tier) {
             dataWatcher.updateObject(WATCH_ELITE, (byte) tier);
         }
+        int shield = Shields.carries(kind) ? Shields.shieldTier(team) + 1 : 0;
+        if (getWatchedShield() != shield) {
+            dataWatcher.updateObject(WATCH_SHIELD, (byte) shield);
+        }
         IAttributeInstance maxHealth = getEntityAttribute(SharedMonsterAttributes.maxHealth);
         double gained = health - maxHealth.getBaseValue();
         if (gained != 0) {
@@ -670,8 +684,8 @@ public class EntityUnit extends EntityCreature {
 
     /**
      * Warriors, archers and cavalry show their team's armor upgrades, boots included: leather in the team's color with
-     * padded armor, iron with plate (dark iron for Zamorak's teams). It is only for show; the upgrades' extra health
-     * is what protects them. Workers wear none, and knights and heroes keep their own look.
+     * padded armor, iron with plate (dark iron for Zamorak's teams). The worn pieces do nothing themselves; Shields
+     * works out what the upgrades take off a hit. Workers wear none, and knights and heroes keep their own look.
      */
     private void wearArmor(Team team) {
         Item[] armor = new Item[5];
@@ -700,7 +714,7 @@ public class EntityUnit extends EntityCreature {
         }
     }
 
-    /** Armor on units is only for show. */
+    /** Worn armor does nothing for units; Shields works out what their armor upgrades take off. */
     @Override
     public int getTotalArmorValue() {
         return 0;
@@ -2136,6 +2150,7 @@ public class EntityUnit extends EntityCreature {
             damage += kind == UnitKind.KILISA ? UnitFighting.KILISA_DIVE_BONUS : UnitFighting.DIVE_BONUS;
             diveTicks = 0;
         }
+        swungTick = ticksExisted;
         return victim.attackEntityFrom(DamageSource.causeMobDamage(this), damage);
     }
 
@@ -2205,7 +2220,16 @@ public class EntityUnit extends EntityCreature {
                     amount *= MOUNTED_MELEE_DAMAGE;
                 }
         }
-        boolean hurt = super.attackEntityFrom(source, amount);
+        // Armor takes a share off blows, and a shield off arrows from the front, unless it was just swinging.
+        float[] guarded = Shields.guard(this, team(), source, amount, ticksExisted - swungTick < Shields.LOWERED_TICKS);
+        amount = guarded[0];
+        knockbackShare = guarded[1];
+        boolean hurt;
+        try {
+            hurt = super.attackEntityFrom(source, amount);
+        } finally {
+            knockbackShare = 1;
+        }
         computerPrays(style);
         Game game = GameManager.getGame();
         if (hurt && game != null) {
@@ -2229,15 +2253,20 @@ public class EntityUnit extends EntityCreature {
      */
     @Override
     public void knockBack(Entity attacker, float amount, double dx, double dz) {
-        if (steadyTick != ticksExisted && !isUnshakable()) {
+        if (steadyTick != ticksExisted && !isUnshakable() && knockbackShare > 0) {
+            double x = motionX, y = motionY, z = motionZ;
             super.knockBack(attacker, amount, dx, dz);
+            // A shield turns part of the push from the front.
+            motionX = x + (motionX - x) * knockbackShare;
+            motionY = y + (motionY - y) * knockbackShare;
+            motionZ = z + (motionZ - z) * knockbackShare;
         }
     }
 
     @Override
     public void addVelocity(double x, double y, double z) {
         if (steadyTick != ticksExisted && !isUnshakable()) {
-            super.addVelocity(x, y, z);
+            super.addVelocity(x * knockbackShare, y * knockbackShare, z * knockbackShare);
         }
     }
 
