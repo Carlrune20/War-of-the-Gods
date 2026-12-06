@@ -51,6 +51,7 @@ final class HttpHandler extends ChannelInboundHandlerAdapter {
         STATIC_FILES.put("/app.js", "app.js");
         STATIC_FILES.put("/blocks.js", "blocks.js");
         STATIC_FILES.put("/render.js", "render.js");
+        STATIC_FILES.put("/replay.js", "replay.js");
         STATIC_FILES.put("/style.css", "style.css");
         // The same icons the RTS view draws.
         STATIC_FILES.put("/icons.png", "/assets/warofthegods/textures/gui/icons.png");
@@ -134,10 +135,37 @@ final class HttpHandler extends ChannelInboundHandlerAdapter {
             }
         } else if (path.equals("/api/tile") && method.equals(HttpMethod.GET)) {
             tile(ctx, request, query);
+        } else if (path.equals("/api/replays") && method.equals(HttpMethod.GET)) {
+            if (viewer(request) == null) {
+                send(ctx, request, text(HttpResponseStatus.UNAUTHORIZED, "Not logged in"));
+            } else {
+                send(ctx, request, json(HttpResponseStatus.OK, ReplayFiles.list()));
+            }
+        } else if (path.equals("/api/replay") && method.equals(HttpMethod.GET)) {
+            replay(ctx, request, query);
         } else {
             send(ctx, request, text(HttpResponseStatus.NOT_FOUND, "Not found"));
         }
         return false;
+    }
+
+    /** A replay's file, gzipped as it is saved, for the page to play. */
+    private void replay(ChannelHandlerContext ctx, FullHttpRequest request, QueryStringDecoder query) {
+        if (viewer(request) == null) {
+            send(ctx, request, text(HttpResponseStatus.UNAUTHORIZED, "Not logged in"));
+            return;
+        }
+        List<String> names = query.parameters()
+            .get("name");
+        byte[] data = names == null || names.isEmpty() ? null : ReplayFiles.read(names.get(0));
+        if (data == null) {
+            send(ctx, request, text(HttpResponseStatus.NOT_FOUND, "No such replay"));
+            return;
+        }
+        FullHttpResponse response = bytes(HttpResponseStatus.OK, data, "application/octet-stream");
+        response.headers()
+            .set(HttpHeaders.Names.CACHE_CONTROL, "no-store");
+        send(ctx, request, response);
     }
 
     private void login(ChannelHandlerContext ctx, FullHttpRequest request) {

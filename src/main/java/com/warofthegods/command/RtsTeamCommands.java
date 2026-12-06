@@ -290,6 +290,18 @@ final class RtsTeamCommands {
     }
 
     static void seeAll(ICommandSender sender, String[] args) {
+        // Watching a replay, it lifts the fog for the watcher alone; the game is not theirs to change.
+        com.warofthegods.replay.ReplayPlayer replay = com.warofthegods.replay.ReplayPlayer.get();
+        if (replay != null && sender instanceof EntityPlayerMP && replay.isWatching((EntityPlayerMP) sender)) {
+            boolean seeing = replay.viewOf((EntityPlayerMP) sender) == null;
+            boolean want = args.length == 0 ? !seeing : "on".equalsIgnoreCase(args[0]);
+            if (want) {
+                RtsReplayCommands.view(sender, new String[] { "all" });
+            } else if (seeing) {
+                RtsReplayCommands.view(sender, new String[0]);
+            }
+            return;
+        }
         requireOp(sender);
         Game game = requireGame();
         boolean on;

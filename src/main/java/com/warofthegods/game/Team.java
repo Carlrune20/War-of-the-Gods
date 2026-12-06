@@ -71,6 +71,32 @@ public class Team {
         }
     }
 
+    /**
+     * A team as a replay shows it, belonging to no game: its name, color, god and upgrades, which are all its units'
+     * looks need.
+     */
+    public static Team forReplay(String name, EnumChatFormatting color, Faction faction, Iterable<Upgrade> upgrades) {
+        Team team = new Team(null, name, color);
+        if (faction != null) {
+            team.faction = faction;
+        }
+        for (Upgrade upgrade : upgrades) {
+            team.upgrades.add(upgrade);
+        }
+        return team;
+    }
+
+    /** The team color whose RGB is the given #rrggbb, or white. */
+    public static EnumChatFormatting colorOfHex(String hex) {
+        for (EnumChatFormatting color : COLORS) {
+            if (String.format("#%06x", rgbOf(color))
+                .equalsIgnoreCase(hex)) {
+                return color;
+            }
+        }
+        return EnumChatFormatting.WHITE;
+    }
+
     public String getName() {
         return name;
     }

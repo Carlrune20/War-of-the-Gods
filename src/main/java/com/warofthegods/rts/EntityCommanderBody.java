@@ -67,6 +67,14 @@ public class EntityCommanderBody extends EntityLiving implements IEntityAddition
         follow(owner);
     }
 
+    /** Gives a body that belongs to no player its own id and name, as a simulated or replayed commander has. */
+    protected void setIdentity(UUID id, String name) {
+        entityUniqueID = id;
+        ownerName = name;
+        setCustomNameTag(name);
+        setAlwaysRenderNameTag(true);
+    }
+
     public String getOwnerName() {
         return ownerName;
     }
@@ -109,9 +117,28 @@ public class EntityCommanderBody extends EntityLiving implements IEntityAddition
         }
     }
 
+    /**
+     * Whether it is a commander the server plays itself ({@link EntitySimCommander}) rather than a player's body: it
+     * then fights and is hurt in its own right, and has no player to follow.
+     */
+    public boolean isSimulated() {
+        return false;
+    }
+
+    /** The team it fights for: a player's team, or a simulated commander's own. */
+    public String getTeamIdOrNull() {
+        return null;
+    }
+
+    /** Whether units and towers fight it: a body whose player is commanding and not in creative mode. */
+    public boolean isFightable() {
+        EntityPlayer owner = getOwner();
+        return owner != null && !owner.capabilities.isCreativeMode;
+    }
+
     @Override
     public void onUpdate() {
-        if (!worldObj.isRemote) {
+        if (!worldObj.isRemote && !isSimulated()) {
             EntityPlayerMP owner = getOwner();
             if (owner == null) {
                 setDead();
@@ -125,6 +152,9 @@ public class EntityCommanderBody extends EntityLiving implements IEntityAddition
     /** Hurts the owner instead, and shows it here. */
     @Override
     public boolean attackEntityFrom(DamageSource source, float amount) {
+        if (isSimulated()) {
+            return super.attackEntityFrom(source, amount);
+        }
         if (worldObj.isRemote || isEntityInvulnerable()) {
             return false;
         }

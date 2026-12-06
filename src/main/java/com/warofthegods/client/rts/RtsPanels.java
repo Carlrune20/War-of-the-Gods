@@ -533,12 +533,42 @@ final class RtsPanels {
     }
 
     void drawHelp() {
+        RtsState state = state();
+        if (state.replay != null) {
+            drawReplayHelp(state);
+            return;
+        }
         String help = "V leave · WASD move · Q/E turn · wheel zoom · H town center · B teams";
         int w = gui.font()
             .getStringWidth(help);
         Gui.drawRect(gui.width - w - 12, 4, gui.width - 4, 17, GuiRts.PANEL);
         gui.font()
             .drawStringWithShadow(help, gui.width - w - 8, 7, 0xB0B0B0);
+    }
+
+    /** Watching a replay: where it is and how fast it goes, whose eyes it is seen through, and the keys to work it. */
+    private void drawReplayHelp(RtsState state) {
+        RtsState.ReplayInfo replay = state.replay;
+        RtsState.TeamInfo seen = state.teamsById.get(replay.view);
+        String speed = replay.speed == Math.floor(replay.speed) ? (int) replay.speed + "x" : replay.speed + "x";
+        String status = "Replay " + clock(replay.at / 20)
+            + " / "
+            + clock(replay.length / 20)
+            + " · "
+            + (replay.paused ? "paused" : speed)
+            + " · "
+            + (seen == null ? "seeing everything" : "seeing as " + seen.name);
+        String keys = "P pause · [ ] speed · , . skip · F see all · G team";
+        int w = Math.max(
+            gui.font()
+                .getStringWidth(status),
+            gui.font()
+                .getStringWidth(keys));
+        Gui.drawRect(gui.width - w - 12, 4, gui.width - 4, 30, GuiRts.PANEL);
+        gui.font()
+            .drawStringWithShadow(status, gui.width - w - 8, 7, 0xFFD27A);
+        gui.font()
+            .drawStringWithShadow(keys, gui.width - w - 8, 19, 0xB0B0B0);
     }
 
     void drawMinimap() {

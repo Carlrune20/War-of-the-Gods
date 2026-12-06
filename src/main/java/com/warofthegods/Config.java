@@ -303,6 +303,12 @@ public class Config {
 
     public static int rtsStateTicks = 2;
 
+    public static boolean replayRecording = true;
+    public static int replayStateTicks = 10;
+    public static String replayFolder = "replays";
+    public static int replayKeep = 100;
+    public static int replayDimensionId = 78;
+
     public static boolean safeModeEnabled = true;
     /** Average milliseconds a tick takes over which, kept up for safeModeEnterSeconds, safe mode comes on. */
     public static int safeModeEnterMs = 45;
@@ -1224,6 +1230,42 @@ public class Config {
             1,
             600,
             "Seconds ticks must run quick before safe mode goes off.");
+
+        String replays = "replays";
+        configuration.addCustomCategoryComment(
+            replays,
+            "Every game is recorded to a replay that can be watched again afterwards, on the web map or in game"
+                + " (/rts replay), with a summary of the game beside it for balancing.");
+        replayRecording = configuration
+            .getBoolean("record", replays, replayRecording, "Whether to record every game to a replay.");
+        replayStateTicks = configuration.getInt(
+            "stateTicks",
+            replays,
+            replayStateTicks,
+            2,
+            40,
+            "Server ticks between the states a replay records. 10 is twice a second; fewer makes smoother replays and"
+                + " bigger files.");
+        replayFolder = configuration.getString(
+            "folder",
+            replays,
+            replayFolder,
+            "Folder replays are saved in, relative to the server's folder unless absolute. Kept outside the world"
+                + " folder, as each new game's world replaces the last.");
+        replayKeep = configuration.getInt(
+            "keep",
+            replays,
+            replayKeep,
+            0,
+            100000,
+            "How many replays to keep; the oldest are deleted beyond that. 0 keeps every one.");
+        replayDimensionId = configuration.getInt(
+            "dimensionId",
+            replays,
+            replayDimensionId,
+            2,
+            Integer.MAX_VALUE,
+            "Dimension id of the world replays are watched in. Change it only if another mod uses it.");
 
         if (configuration.hasChanged()) {
             configuration.save();

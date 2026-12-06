@@ -61,7 +61,10 @@ public class CommandRts extends CommandBase {
         "seeall",
         "memory",
         "perf",
-        "web");
+        "web",
+        "replay",
+        "commander",
+        "fastforward");
     private static final List<String> TEAM_SUBCOMMANDS = Arrays
         .asList("list", "create", "remove", "color", "faction", "join", "leave", "auto", "base");
     static final List<String> UNIT_ACTIONS = Arrays
@@ -76,7 +79,7 @@ public class CommandRts extends CommandBase {
     @Override
     public String getCommandUsage(ICommandSender sender) {
         return "/rts <help|info|newgame|quickgame|endgame|deathmatch|spawn|surrender|team|ally|unally|resources|units|buildings|build|wall|bridge|gate|train|damage"
-            + "|upgrade|research|trade|chop|mine|finish|ai|reveal|seeall|memory|perf|web>";
+            + "|upgrade|research|trade|chop|mine|finish|ai|reveal|seeall|memory|perf|web|replay|commander|fastforward>";
     }
 
     /** Everyone may run /rts; subcommands that change the game check for op themselves. */
@@ -209,6 +212,17 @@ public class CommandRts extends CommandBase {
             case "web":
                 RtsServerCommands.web(sender, rest);
                 break;
+            case "replay":
+            case "replays":
+                RtsReplayCommands.replay(sender, rest);
+                break;
+            case "commander":
+                RtsSimCommands.commander(sender, rest);
+                break;
+            case "fastforward":
+            case "ff":
+                RtsSimCommands.fastForward(sender, rest);
+                break;
             default:
                 throw new WrongUsageException(getCommandUsage(sender));
         }
@@ -305,6 +319,22 @@ public class CommandRts extends CommandBase {
         send(sender, "/rts web - get a link to the live web map");
         send(sender, "/rts web <player> - send a player a web map link (op)");
         send(sender, "/rts web observer - get a link that views the map without a team (op)");
+        send(sender, "/rts replay [list] - list the replays every game is recorded to");
+        send(sender, "/rts replay status - where the playing replay is, with its buttons");
+        send(sender, "/rts replay info [name] - sum up a game: who won, units, resources and buildings");
+        send(sender, "/rts replay play [name] - watch a replay in game, in a world rebuilt from it (op)");
+        send(sender, "/rts replay watch - join the replay that is playing");
+        send(sender, "/rts replay <pause|resume|stop> - control the replay");
+        send(sender, "/rts replay speed <0.25-16> - play slower or faster");
+        send(sender, "/rts replay seek <m:ss|+seconds|-seconds> - skip to a time, or forward or back");
+        send(sender, "/rts replay web [name] - get a link that plays a replay on the web map");
+        send(sender, "/rts replay record [on|off] - whether games are recorded (op)");
+        send(sender, "/rts fastforward <1-100|off> - run a simulated game faster than real time (op)");
+        send(sender, "/rts commander - list the commanders the server plays");
+        send(
+            sender,
+            "/rts commander <team> <spawn [name]|move x z|attack x z|follow|hold|remove> - a commander the server"
+                + " plays for a team, and its orders (op)");
     }
 
     /** Tells everyone who is on which team. */
@@ -417,6 +447,15 @@ public class CommandRts extends CommandBase {
         switch (args[0].toLowerCase()) {
             case "spawn":
                 return args.length == 2 ? getListOfStringsMatchingLastWord(args, players) : null;
+            case "replay":
+                if (args.length == 2) {
+                    return getListOfStringsFromIterableMatchingLastWord(args, RtsReplayCommands.ACTIONS);
+                }
+                if (args.length == 3 && Arrays.asList("info", "play", "web")
+                    .contains(args[1].toLowerCase())) {
+                    return getListOfStringsFromIterableMatchingLastWord(args, RtsReplayCommands.names());
+                }
+                return null;
             case "web": {
                 if (args.length != 2) {
                     return null;

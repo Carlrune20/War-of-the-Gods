@@ -40,7 +40,10 @@ import com.warofthegods.game.Team;
 import com.warofthegods.game.Tree;
 import com.warofthegods.game.UnitKind;
 import com.warofthegods.game.Upgrade;
+import com.warofthegods.replay.ReplayRecorder;
 import com.warofthegods.rts.Commanders;
+import com.warofthegods.rts.EntitySimCommander;
+import com.warofthegods.rts.SimCommanders;
 import com.warofthegods.unit.EntityUnit;
 import com.warofthegods.unit.Hunting;
 import com.warofthegods.unit.Prayer;
@@ -125,7 +128,8 @@ public final class WebMap {
             commanders.setGame(gameMessage(drawn));
         }
         // The map is read for browsers, and for players in the RTS view who see the whole map's surface.
-        if (drawn == null || server == null && !Config.rtsFarTerrain) {
+        // Replays record the map as it is drawn, so it is kept drawn while a game is recorded.
+        if (drawn == null || server == null && !Config.rtsFarTerrain && !ReplayRecorder.isRecording()) {
             renderer = null;
         } else if (renderer == null || renderer.world != world || renderer.gameNumber != drawn.getNumber()) {
             renderer = new MapRenderer(world, drawn);
@@ -159,6 +163,13 @@ public final class WebMap {
                 commanders.setState(state);
             }
         }
+    }
+
+    /** The map of the running game as drawn so far, or null when it is not being drawn. */
+    public static MapTiles mapTiles() {
+        WebMap map = instance;
+        MapRenderer current = map == null ? null : map.renderer;
+        return current == null ? null : current.tiles;
     }
 
     /** Tells browsers which map to draw, sends them changed tiles and runs their commands. */
@@ -217,7 +228,7 @@ public final class WebMap {
     }
 
     /** {"type": "game", "game": null} or the game's number, map bounds and sea level. */
-    private static JsonObject gameMessage(Game game) {
+    public static JsonObject gameMessage(Game game) {
         JsonObject message = WebJson.message("game");
         if (game == null) {
             message.add("game", null);
@@ -391,7 +402,7 @@ public final class WebMap {
     }
 
     /** Teams with their resources, alliances and bases, and where every player, unit and building on the map is. */
-    private static JsonObject stateMessage(Game game, WorldServer world) {
+    public static JsonObject stateMessage(Game game, WorldServer world) {
         JsonObject message = WebJson.message("state");
         JsonArray teams = new JsonArray();
         JsonArray players = new JsonArray();
@@ -485,6 +496,9 @@ public final class WebMap {
             if (game.isSeeAll()) {
                 message.addProperty("seeAll", true);
             }
+            if (game.isInfiniteResources()) {
+                message.addProperty("deathmatch", true);
+            }
             if (world != null) {
                 for (Object entity : world.playerEntities) {
                     EntityPlayer player = (EntityPlayer) entity;
@@ -515,6 +529,31 @@ public final class WebMap {
                     json.addProperty("maxHealth", round(player.getMaxHealth()));
                     players.add(json);
                 }
+            }
+        }
+        if (game != null) {
+            // Commanders the server plays in simulated games show as players do.
+            for (EntitySimCommander commander : SimCommanders.get()
+                .all()) {
+                JsonObject json = new JsonObject();
+                json.addProperty(
+                    "uuid",
+                    commander.getUniqueID()
+                        .toString());
+                json.addProperty("eid", commander.getEntityId());
+                json.addProperty("name", commander.getOwnerName());
+                json.addProperty("simulated", true);
+                json.addProperty("team", commander.getTeamIdOrNull());
+                json.addProperty("x", round(commander.posX));
+                json.addProperty("y", round(commander.posY));
+                json.addProperty("z", round(commander.posZ));
+                json.addProperty("yaw", round(commander.rotationYaw));
+                json.addProperty("health", round(commander.getHealth()));
+                json.addProperty("maxHealth", round(commander.getMaxHealth()));
+                if (commander.getTarget() != null) {
+                    json.addProperty("fighting", true);
+                }
+                players.add(json);
             }
         }
         message.add("teams", teams);

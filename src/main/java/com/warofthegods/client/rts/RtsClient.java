@@ -584,11 +584,16 @@ public final class RtsClient {
 
     // ---------------------------------------------------------------- entering and leaving
 
+    /** Whether the RTS view opens in the dimension: the game map's, or the world replays are watched in. */
+    private static boolean isRtsDimension(int dimension) {
+        return dimension == GameWorld.dimensionId() || dimension == Config.replayDimensionId;
+    }
+
     public void requestEnter() {
         if (active || entering || mc.thePlayer == null) {
             return;
         }
-        if (mc.thePlayer.dimension != GameWorld.dimensionId()) {
+        if (!isRtsDimension(mc.thePlayer.dimension)) {
             mc.thePlayer.addChatMessage(
                 new ChatComponentText(
                     EnumChatFormatting.GOLD + "The RTS view opens on the game map. Use /rts spawn to go there."));
@@ -735,7 +740,7 @@ public final class RtsClient {
         fog.update(this);
         light();
         // Dead: the death screen takes over.
-        if (camera.worldObj != mc.theWorld || mc.thePlayer.dimension != GameWorld.dimensionId()
+        if (camera.worldObj != mc.theWorld || !isRtsDimension(mc.thePlayer.dimension)
             || mc.thePlayer.getHealth() <= 0) {
             stop();
             return;

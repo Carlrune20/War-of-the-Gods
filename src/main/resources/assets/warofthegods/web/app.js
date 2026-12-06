@@ -39,6 +39,8 @@
 
     let view = null;
     let follow = false;
+    // The replay playing in place of the live game, from replay.js, or null.
+    let replayPlayer = null;
     let socket = null;
     let nextCommandId = 1;
     const pending = new Map();
@@ -50,7 +52,8 @@
         const token = params.get("token");
         let linkError = null;
         if (token) {
-            history.replaceState(null, "", location.pathname);
+            const replayName = params.get("replay");
+            history.replaceState(null, "", location.pathname + (replayName ? "?replay=" + encodeURIComponent(replayName) : ""));
             const response = await fetch("api/login", {
                 method: "POST",
                 headers: {"Content-Type": "application/json"},
@@ -125,6 +128,9 @@
 
     // Sends a command to the server; resolves with its reply, or rejects with the error it gave.
     function command(type, body) {
+        if (replayPlayer) {
+            return Promise.reject(new Error("A replay takes no orders"));
+        }
         const id = nextCommandId++;
         socket.send(JSON.stringify(Object.assign({}, body, {type, id})));
         return new Promise((resolve, reject) => pending.set(id, {resolve, reject}));
@@ -231,7 +237,7 @@
             const mapId = state.game && state.game.mapId;
             const [x, z] = key.split(",").map(Number);
             tileFetches++;
-            fetchTile(x, z, version, mapId).then((buffer) => {
+            (replayPlayer ? replayPlayer.tile(x, z, version) : fetchTile(x, z, version, mapId)).then((buffer) => {
                 // A tile of an older game, or an older version finishing late, is dropped.
                 if (buffer && state.game && state.game.mapId === mapId && tile.version === version) {
                     view.setTile(x, z, buffer);
@@ -3621,7 +3627,130 @@
         return;
     }
 
+    // A replay plays from a file opened or dropped on the page, from window.WOTG_REPLAY (a page made by
+    // tools/replay/viewer.py, which holds its replay), or from the server with ?replay=name.
+    async function playReplay(blob, name) {
+        const replay = await window.WotgReplay.Replay.fromBlob(blob, name);
+        if (replayPlayer) {
+            location.reload();
+            return;
+        }
+        state.me = {name: "Replay", observer: true};
+        document.getElementById("login").hidden = true;
+        document.body.classList.add("replay");
+        const connection = document.getElementById("connection");
+        connection.textContent = "Replay";
+        connection.className = "good";
+        replayPlayer = new window.WotgReplay.Player(replay, handle);
+        renderPanel();
+        renderUnitBar();
+        setFollow(false);
+        replayPlayer.start();
+        requestAnimationFrame(frame);
+    }
+
+    function replayFailed(error) {
+        showLogin("Could not play the replay: " + error.message);
+    }
+
+    function offerReplayFile() {
+        const card = document.querySelector("#login .card");
+        if (card.querySelector("input[type=file]")) {
+            return;
+        }
+        const label = document.createElement("p");
+        label.textContent = "Or watch a replay: open a .wotgreplay file, or drop one on the page.";
+        const input = document.createElement("input");
+        input.type = "file";
+        input.accept = ".wotgreplay";
+        input.addEventListener("change", () => {
+            if (input.files[0]) {
+                playReplay(input.files[0], input.files[0].name.replace(/\.wotgreplay$/, "")).catch(replayFailed);
+            }
+        });
+        card.append(label, input);
+    }
+
+    // The server's replays, newest first, each a link that plays it.
+    document.getElementById("replays").addEventListener("click", async () => {
+        let box = document.getElementById("replay-summary");
+        if (box) {
+            box.remove();
+            return;
+        }
+        box = document.createElement("div");
+        box.id = "replay-summary";
+        box.appendChild(el("h2", "", "Replays"));
+        document.getElementById("app").appendChild(box);
+        try {
+            const response = await fetch("api/replays");
+            const list = response.ok ? (await response.json()).replays : [];
+            if (!list.length) {
+                box.appendChild(el("p", "", "No replays yet. Every game is recorded."));
+            }
+            for (const replay of list) {
+                const line = el("p", "");
+                const link = el("a", "", replay.name);
+                link.href = "?replay=" + encodeURIComponent(replay.name);
+                line.appendChild(link);
+                if (replay.about) {
+                    line.appendChild(document.createTextNode(" - " + replay.about));
+                }
+                box.appendChild(line);
+            }
+        } catch (error) {
+            box.appendChild(el("p", "", "Could not list the replays: " + error.message));
+        }
+        const close = el("button", "", "Close");
+        close.type = "button";
+        close.addEventListener("click", () => box.remove());
+        box.appendChild(close);
+    });
+
+    document.addEventListener("dragover", (event) => event.preventDefault());
+    document.addEventListener("drop", (event) => {
+        event.preventDefault();
+        const file = event.dataTransfer.files[0];
+        if (file) {
+            playReplay(file, file.name.replace(/\.wotgreplay$/, "")).catch(replayFailed);
+        }
+    });
+
+    const replayParam = new URLSearchParams(location.search).get("replay");
+    if (window.WOTG_REPLAY) {
+        const embedded = window.WOTG_REPLAY;
+        const source = embedded.base64
+            ? Promise.resolve(new Blob([Uint8Array.from(atob(embedded.base64), (c) => c.charCodeAt(0))]))
+            : fetch(embedded.url).then((response) => {
+                if (!response.ok) {
+                    throw new Error("HTTP " + response.status);
+                }
+                return response.blob();
+            });
+        source.then((blob) => playReplay(blob, embedded.name || "replay")).catch(replayFailed);
+        return;
+    }
+    if (location.protocol === "file:") {
+        showLogin("No replay in this page.");
+        offerReplayFile();
+        return;
+    }
+
     login().then((ok) => {
+        if (ok && replayParam) {
+            fetch("api/replay?name=" + encodeURIComponent(replayParam)).then((response) => {
+                if (!response.ok) {
+                    return response.text().then((message) => {
+                        throw new Error(message);
+                    });
+                }
+                return response.blob();
+            }).then((blob) => playReplay(blob, replayParam)).catch(replayFailed);
+            return;
+        }
+        if (!ok) {
+            offerReplayFile();
+        }
         if (ok) {
             renderPanel();
             renderUnitBar();

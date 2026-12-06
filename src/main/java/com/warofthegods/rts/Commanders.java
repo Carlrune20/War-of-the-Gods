@@ -28,6 +28,7 @@ import com.google.gson.JsonPrimitive;
 import com.warofthegods.WarOfTheGods;
 import com.warofthegods.game.Game;
 import com.warofthegods.game.GameManager;
+import com.warofthegods.replay.ReplayPlayer;
 import com.warofthegods.unit.UnitCommands;
 import com.warofthegods.web.MapTiles;
 import com.warofthegods.web.Viewer;
@@ -237,6 +238,12 @@ public final class Commanders {
             reply -> RtsNetwork.sendTo(player, reply.toString()),
             incoming.type,
             incoming.body);
+        // Watching a replay, the RTS view shows the replay, and nothing in it can be ordered.
+        ReplayPlayer replay = ReplayPlayer.get();
+        if (replay != null && replay.isWatching(player)) {
+            replay.runRts(player, request);
+            return;
+        }
         switch (incoming.type) {
             case "rts.enter":
                 enter(player, request);

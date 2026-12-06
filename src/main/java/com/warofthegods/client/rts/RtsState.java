@@ -310,6 +310,19 @@ public final class RtsState {
     public boolean seeAll;
     /** Seconds the game has run, or -1 before the server says. */
     public long elapsed = -1;
+    /** Set while watching a replay: where it is, how fast it goes, and whose eyes it is seen through. */
+    public ReplayInfo replay;
+
+    public static final class ReplayInfo {
+
+        public long at;
+        public long length;
+        public double speed;
+        public boolean paused;
+        /** The team seen as, or "all". */
+        public String view;
+    }
+
     public final Map<String, TeamInfo> teamsById = new HashMap<>();
     public final Map<String, UnitInfo> units = new LinkedHashMap<>();
     public final Map<String, PlayerInfo> players = new LinkedHashMap<>();
@@ -448,6 +461,21 @@ public final class RtsState {
         clearState();
         winners = null;
         seeAll = bool(json, "seeAll");
+        replay = null;
+        if (json.has("replay") && json.get("replay")
+            .isJsonObject()) {
+            JsonObject info = json.getAsJsonObject("replay");
+            replay = new ReplayInfo();
+            replay.at = info.has("at") ? info.get("at")
+                .getAsLong() : 0;
+            replay.length = info.has("length") ? info.get("length")
+                .getAsLong() : 0;
+            replay.speed = info.has("speed") ? info.get("speed")
+                .getAsDouble() : 1;
+            replay.paused = bool(info, "paused");
+            replay.view = info.has("view") ? info.get("view")
+                .getAsString() : "all";
+        }
         elapsed = json.has("elapsed") ? json.get("elapsed")
             .getAsLong() : -1;
         if (json.has("winners")) {
