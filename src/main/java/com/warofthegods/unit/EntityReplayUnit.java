@@ -59,16 +59,24 @@ public class EntityReplayUnit extends EntityUnit {
 
     public void setReplayHealth(float health) {
         if (getHealth() > 0) {
-            setHealth(Math.max(0.5F, Math.min(health, getMaxHealth())));
+            float now = Math.max(0.5F, Math.min(health, getMaxHealth()));
+            if (now < getHealth() - 0.01F) {
+                // Flashes red, as a hit unit does.
+                worldObj.setEntityState(this, (byte) 2);
+            }
+            setHealth(now);
         }
     }
 
-    /** Swings its weapon or tool, or draws its bow, at what it is fighting or working on. */
+    /** Ticks between its swings while it fights up close or works. */
+    public static final int SWING_TICKS = 12;
+
+    private boolean striking;
+
+    /** Draws its bow at what it shoots, or keeps swinging its weapon or tool at what it fights or works on. */
     public void act(boolean shooting, boolean striking) {
         setDrawing(shooting);
-        if (striking) {
-            swingItem();
-        }
+        this.striking = striking;
     }
 
     /** Falls over and vanishes, as the unit did when it died. */
@@ -104,6 +112,9 @@ public class EntityReplayUnit extends EntityUnit {
             return;
         }
         updateArmSwingProgress();
+        if (striking && !isDying() && (ticksExisted + getEntityId()) % SWING_TICKS == 0) {
+            swingItem();
+        }
         if (steps > 0) {
             double share = 1.0 / steps;
             float turn = net.minecraft.util.MathHelper.wrapAngleTo180_float(toYaw - rotationYaw);
@@ -126,7 +137,19 @@ public class EntityReplayUnit extends EntityUnit {
      * blocks, so falling on the client would take it down through the ground between the server's updates.
      */
     @Override
-    public void moveEntityWithHeading(float strafe, float forward) {}
+    public void moveEntityWithHeading(float strafe, float forward) {
+        swingLimbs(this);
+    }
+
+    /** Swings the legs and arms as far as it moved since the last tick, as a walking mob's do. */
+    public static void swingLimbs(net.minecraft.entity.EntityLivingBase entity) {
+        entity.prevLimbSwingAmount = entity.limbSwingAmount;
+        double dx = entity.posX - entity.prevPosX;
+        double dz = entity.posZ - entity.prevPosZ;
+        float speed = Math.min(1.0F, net.minecraft.util.MathHelper.sqrt_double(dx * dx + dz * dz) * 4.0F);
+        entity.limbSwingAmount += (speed - entity.limbSwingAmount) * 0.4F;
+        entity.limbSwing += entity.limbSwingAmount;
+    }
 
     @Override
     protected void onDeathUpdate() {

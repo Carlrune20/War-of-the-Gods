@@ -529,6 +529,10 @@ public final class WebMap {
                     json.addProperty("health", round(player.getHealth()));
                     json.addProperty("maxHealth", round(player.getMaxHealth()));
                     json.add("gear", Gear.of(player));
+                    com.warofthegods.unit.Prayer prayer = com.warofthegods.unit.PlayerPrayers.upFor(player);
+                    if (prayer != null && prayer != com.warofthegods.unit.Prayer.NONE) {
+                        json.addProperty("prayer", prayer.id);
+                    }
                     players.add(json);
                 }
             }
@@ -553,6 +557,9 @@ public final class WebMap {
                 json.addProperty("health", round(commander.getHealth()));
                 json.addProperty("maxHealth", round(commander.getMaxHealth()));
                 json.add("gear", Gear.of(commander));
+                if (commander.getPrayer() != com.warofthegods.unit.Prayer.NONE) {
+                    json.addProperty("prayer", commander.getPrayer().id);
+                }
                 if (commander.getTarget() != null) {
                     json.addProperty("fighting", true);
                 }
