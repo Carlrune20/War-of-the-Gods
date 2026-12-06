@@ -64,6 +64,8 @@ public final class ReplayStats {
     /** What units and buildings cost, as the recording's header has it, or null. */
     private JsonObject costs;
     private boolean deathmatch;
+    /** Whether the game was over by the last state. */
+    private boolean over;
 
     /** What each unit and building costs, from the replay's header, for the value of what teams made and lost. */
     public void setCosts(JsonObject costs) {
@@ -143,6 +145,12 @@ public final class ReplayStats {
                 }
             }
         }
+
+        // Once the game is over its units and buildings are cleared away; that is not fighting, so it is not counted.
+        if (over) {
+            return;
+        }
+        over = winners != null;
 
         Map<String, String[]> nowUnits = new HashMap<>();
         Map<String, Integer> counts = new HashMap<>();

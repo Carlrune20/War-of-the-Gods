@@ -321,7 +321,7 @@ public class CommandRts extends CommandBase {
         send(sender, "/rts web observer - get a link that views the map without a team (op)");
         send(sender, "/rts replay [list] - list the replays every game is recorded to");
         send(sender, "/rts replay status - where the playing replay is, with its buttons");
-        send(sender, "/rts replay info [name] - sum up a game: who won, units, resources and buildings");
+        send(sender, "/rts replay info [name] [recount] - sum up a game: who won, units, resources and buildings");
         send(sender, "/rts replay play [name] - watch a replay in game, in a world rebuilt from it (op)");
         send(sender, "/rts replay watch - join the replay that is playing");
         send(sender, "/rts replay <pause|resume|stop> - control the replay");

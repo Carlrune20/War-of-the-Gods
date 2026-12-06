@@ -154,7 +154,13 @@ final class RtsReplayCommands {
         File replay = replayFile(args);
         JsonObject summary;
         try {
-            summary = ReplayFile.summary(replay);
+            if (args.length > 1 && "recount".equalsIgnoreCase(args[1])) {
+                // Sums the game up again from its states, as after the summing changed, and saves that.
+                requireOp(sender);
+                summary = ReplayFile.resummarize(replay);
+            } else {
+                summary = ReplayFile.summary(replay);
+            }
         } catch (IOException | RuntimeException e) {
             throw new CommandException("Could not read " + replay.getName() + ": " + e.getMessage());
         }

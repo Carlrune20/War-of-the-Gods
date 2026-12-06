@@ -90,7 +90,7 @@ See [Web map and in-game view](web-map-and-rts-view.md) for what the map shows a
 | Command | What it does |
 |---|---|
 | `/rts replay [list]` | List the newest recorded games. Every game is recorded while `replayRecording` is on in the config. |
-| `/rts replay info <name>` | Show a replay's summary: who won, how long it took, and per team the units made and lost, resources and buildings. |
+| `/rts replay info <name> [recount]` | Show a replay's summary: who won, how long it took, and per team the units made and lost, resources and buildings. `recount` (op) works it out again from the replay. |
 | `/rts replay play <name>` | (op) Play a replay in game. You fly over the game's map, rebuilt in a world of its own, and watch it happen. |
 | `/rts replay watch` | Join the replay that is playing. |
 | `/rts replay pause\|resume` | Pause or go on. |

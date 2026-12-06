@@ -142,8 +142,19 @@ public final class ReplayFile {
      * replay cut short.
      */
     public static JsonObject summary(File file) throws IOException {
+        return summary(file, false);
+    }
+
+    /** Works the replay's summary out again from its states and writes it beside it, as after the summing changed. */
+    public static JsonObject resummarize(File file) throws IOException {
+        JsonObject summary = summary(file, true);
+        writeSummary(file, summary);
+        return summary;
+    }
+
+    private static JsonObject summary(File file, boolean again) throws IOException {
         File saved = summaryFile(file);
-        if (saved.isFile()) {
+        if (!again && saved.isFile()) {
             try (BufferedReader in = new BufferedReader(
                 new InputStreamReader(new FileInputStream(saved), StandardCharsets.UTF_8))) {
                 return new JsonParser().parse(in)
@@ -153,7 +164,7 @@ public final class ReplayFile {
             }
         }
         ReplayFile replay = read(file);
-        if (replay.summary != null) {
+        if (replay.summary != null && !again) {
             return replay.summary;
         }
         ReplayStats stats = new ReplayStats();
