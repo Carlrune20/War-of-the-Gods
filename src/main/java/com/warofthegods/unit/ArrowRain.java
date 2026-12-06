@@ -457,10 +457,9 @@ public final class ArrowRain {
                 if (owner == null || !game.areAllied(team, owner)) {
                     continue;
                 }
-                boolean lookout = building.isComplete() && (building.type == BuildingType.TOWER
-                    || building.type == BuildingType.TOWN_HALL);
-                double sight = building.isComplete() && building.type == BuildingType.OBSERVATORY
-                    ? OBSERVATORY_SIGHT
+                boolean lookout = building.isComplete()
+                    && (building.type == BuildingType.TOWER || building.type == BuildingType.TOWN_HALL);
+                double sight = building.isComplete() && building.type == BuildingType.OBSERVATORY ? OBSERVATORY_SIGHT
                     : lookout ? LOOKOUT_SIGHT : BUILDING_SIGHT;
                 if (building.distanceTo(x, z) <= sight) {
                     return true;
