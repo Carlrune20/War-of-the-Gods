@@ -113,7 +113,8 @@ public final class Units {
 
     private void scan(Game game, WorldServer world) {
         loaded.clear();
-        for (Object object : world.loadedEntityList) {
+        // A copy: putting a unit right can load the chunk it stands in, and with it more entities.
+        for (Object object : new ArrayList<>(world.loadedEntityList)) {
             if (!(object instanceof EntityUnit)) {
                 continue;
             }
