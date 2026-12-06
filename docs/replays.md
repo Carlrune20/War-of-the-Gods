@@ -5,9 +5,14 @@ summed up for balancing.
 
 ## Where replays are kept
 
-Replays go in `replays/` beside the world folder (`replayFolder` in the config), one `.wotgreplay` file per game,
+Replays go in a `replays/` folder in the game's own folder, never inside a world: the server's folder (beside
+`server.properties`) on a dedicated server, and the client's game folder (`.minecraft/replays/`, beside `saves`) in
+singleplayer. `replayFolder` in the config changes it. There is one `.wotgreplay` file per game,
 with a summary beside it as `.summary.txt` and `.summary.json`. The newest 100 are kept (`replayKeep`). A replay is
 written as the game goes, so even a game cut short by a crash or a restart can be watched up to where it stopped.
+
+To watch a replay someone sent you, drop the `.wotgreplay` file in that folder. The `replay-map` folder in the world is
+only where the map being watched is rebuilt, and it is wiped each time a replay starts.
 
 ## Watching in game
 

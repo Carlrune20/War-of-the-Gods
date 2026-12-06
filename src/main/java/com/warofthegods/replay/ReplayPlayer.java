@@ -457,11 +457,14 @@ public final class ReplayPlayer {
             old.flush();
             DimensionManager.setWorld(id, null);
         }
-        File folder = new File(DimensionManager.getCurrentSaveRootDirectory(), WorldProviderReplay.SAVE_FOLDER);
-        try {
-            FileUtils.deleteDirectory(folder);
-        } catch (IOException e) {
-            WarOfTheGods.LOG.warn("Could not delete the old replay world {}", folder, e);
+        // Its own folder, and the one older versions kept it in under another name.
+        for (String name : new String[] { WorldProviderReplay.SAVE_FOLDER, WorldProviderReplay.OLD_SAVE_FOLDER }) {
+            File folder = new File(DimensionManager.getCurrentSaveRootDirectory(), name);
+            try {
+                FileUtils.deleteDirectory(folder);
+            } catch (IOException e) {
+                WarOfTheGods.LOG.warn("Could not delete the old replay world {}", folder, e);
+            }
         }
         DimensionManager.initDimension(id);
         return DimensionManager.getWorld(id);

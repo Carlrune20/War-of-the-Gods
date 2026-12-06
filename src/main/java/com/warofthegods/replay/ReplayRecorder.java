@@ -16,6 +16,7 @@ import java.util.TimeZone;
 import java.util.zip.GZIPOutputStream;
 
 import net.minecraft.block.Block;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.DimensionManager;
 
@@ -343,15 +344,15 @@ public final class ReplayRecorder {
         }
     }
 
-    /** The folder replays are kept in, beside the world rather than in it, so they outlive the game's world. */
+    /**
+     * The folder replays are kept in: replays in the game's own folder, the server's folder on a dedicated server and
+     * the client's game folder (beside saves) in singleplayer, never in a world, so they outlive the game's world.
+     */
     public static File folder() {
         File folder = new File(Config.replayFolder);
         if (!folder.isAbsolute()) {
-            folder = new File(
-                DimensionManager.getCurrentSaveRootDirectory()
-                    .getAbsoluteFile()
-                    .getParentFile(),
-                Config.replayFolder);
+            MinecraftServer server = MinecraftServer.getServer();
+            folder = server != null ? server.getFile(Config.replayFolder) : folder.getAbsoluteFile();
         }
         return folder;
     }
