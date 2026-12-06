@@ -121,6 +121,13 @@ public class EntityReplayUnit extends EntityUnit {
         motionZ = 0;
     }
 
+    /**
+     * Never falls or is pushed, on the client either: it goes only where the replay puts it. It walks through
+     * blocks, so falling on the client would take it down through the ground between the server's updates.
+     */
+    @Override
+    public void moveEntityWithHeading(float strafe, float forward) {}
+
     @Override
     protected void onDeathUpdate() {
         if (++deathTime >= DEATH_TICKS) {
