@@ -64,7 +64,9 @@ public class CommandRts extends CommandBase {
         "web",
         "replay",
         "commander",
-        "fastforward");
+        "fastforward",
+        "as",
+        "dumpstate");
     private static final List<String> TEAM_SUBCOMMANDS = Arrays
         .asList("list", "create", "remove", "color", "faction", "join", "leave", "auto", "base");
     static final List<String> UNIT_ACTIONS = Arrays
@@ -223,6 +225,12 @@ public class CommandRts extends CommandBase {
             case "ff":
                 RtsSimCommands.fastForward(sender, rest);
                 break;
+            case "as":
+                RtsSimCommands.as(sender, rest);
+                break;
+            case "dumpstate":
+                RtsSimCommands.dumpState(sender, rest);
+                break;
             default:
                 throw new WrongUsageException(getCommandUsage(sender));
         }
@@ -329,8 +337,12 @@ public class CommandRts extends CommandBase {
         send(sender, "/rts replay seek <m:ss|+seconds|-seconds> - skip to a time, or forward or back");
         send(sender, "/rts replay web [name] - get a link that plays a replay on the web map");
         send(sender, "/rts replay record [on|off] - whether games are recorded (op)");
-        send(sender, "/rts fastforward <1-100|off> - run a simulated game faster than real time (op)");
+        send(
+            sender,
+            "/rts fastforward <0.05-100|off|pause|resume|step <seconds>> - run a simulated game faster or slower than real time, or pause and step it (op)");
         send(sender, "/rts commander - list the commanders the server plays");
+        send(sender, "/rts as <team> <command> [json] - give a team an order as its player would on the web map (op)");
+        send(sender, "/rts dumpstate [file] - write the game's state, as the web map gets it, to a file (op)");
         send(
             sender,
             "/rts commander <team> <spawn [name]|move x z|attack x z|follow|hold|remove> - a commander the server"

@@ -60,3 +60,8 @@ For trying out balance changes the server can play games on its own, faster than
 `/rts fastforward` runs extra game ticks in each server tick, as many as fit; `/rts fastforward` alone says how fast
 it really goes. Commanders are bodies the server plays for a team: they follow its army and fight, and can be sent
 somewhere with `/rts commander <team> move x z` or `attack x z`. They show in replays as players do.
+
+A game can also be played by hand, one decision at a time. `/rts fastforward pause` holds the game still while you
+think, `/rts fastforward step 20` lets twenty seconds play and holds it again, and `/rts fastforward 0.25` runs it at
+a quarter speed. `/rts as <team> <command> <json>` gives a team the same orders its players give from the web map, and
+`/rts dumpstate` writes what the web map sees to `state.json`, so a script can read the field between steps.

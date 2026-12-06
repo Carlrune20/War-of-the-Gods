@@ -101,7 +101,9 @@ See [Web map and in-game view](web-map-and-rts-view.md) for what the map shows a
 | `/rts replay web <name>` | Get a link that plays the replay on the web map. |
 | `/rts replay record [on\|off]` | (op) Turn recording on or off. |
 | `/rts seeall` | While watching a replay, flip between seeing everything and seeing as one team, for you alone. |
-| `/rts fastforward <1-100\|off>` | (op) Run the game faster than real time, for games the computer plays on its own. |
+| `/rts fastforward <0.05-100\|off\|pause\|resume\|step <seconds>>` | (op) Run a simulated game faster or slower than real time, or hold it still and step it forward a few seconds at a time. |
 | `/rts commander [<team> spawn [name]\|move x z\|attack x z\|follow\|hold\|remove]` | (op) Put a commander the server plays on the field for a team, give it orders, or list them. |
+| `/rts as <team> <command> <json>` | (op) Give an order for a team exactly as its players would from the web map, such as `/rts as red units.move {"units":[5],"x":0,"z":40}`. For playing simulated games by hand. |
+| `/rts dumpstate [file]` | (op) Write what the web map sees (every team, building and unit) to a JSON file in the server folder, `state.json` by default. |
 
 See [Replays](replays.md) for more.

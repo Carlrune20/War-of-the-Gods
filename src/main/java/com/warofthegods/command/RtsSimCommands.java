@@ -5,18 +5,33 @@ import static com.warofthegods.command.CommandRts.requireOp;
 import static com.warofthegods.command.CommandRts.requireTeam;
 import static com.warofthegods.command.CommandRts.send;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.OutputStreamWriter;
+import java.io.Writer;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
 
 import net.minecraft.command.CommandException;
 import net.minecraft.command.ICommandSender;
 import net.minecraft.util.EnumChatFormatting;
+import net.minecraftforge.common.DimensionManager;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.warofthegods.game.FastForward;
 import com.warofthegods.game.Game;
 import com.warofthegods.game.Team;
 import com.warofthegods.rts.EntitySimCommander;
 import com.warofthegods.rts.SimCommanders;
+import com.warofthegods.web.Viewer;
+import com.warofthegods.web.WebCommand;
+import com.warofthegods.web.WebMap;
+import com.warofthegods.web.WebRequest;
+import com.warofthegods.world.GameWorld;
 
 /**
  * /rts fastforward and /rts commander: for simulated games, played on a server nobody is on. Fast forward runs the
@@ -32,20 +47,52 @@ final class RtsSimCommands {
         if (args.length == 0) {
             send(
                 sender,
-                "Fast forward is at " + FastForward.getSpeed()
-                    + "x, reaching "
-                    + FastForward.getReached()
-                    + "x of real time");
+                FastForward.isPaused() ? "The game is paused"
+                    + (FastForward.getStepTicks() > 0 ? ", stepping " + FastForward.getStepTicks() + " more ticks" : "")
+                    : FastForward.getSlow() < 1 ? "Slow motion at " + FastForward.getSlow() + "x"
+                        : "Fast forward is at " + FastForward.getSpeed()
+                            + "x, reaching "
+                            + FastForward.getReached()
+                            + "x of real time");
             return;
         }
         requireOp(sender);
-        int speed;
-        try {
-            speed = args[0].equalsIgnoreCase("off") ? 1 : Integer.parseInt(args[0].replace("x", ""));
-        } catch (NumberFormatException e) {
-            throw new CommandException("Usage: /rts fastforward <1-100|off>");
+        String arg = args[0].toLowerCase();
+        if ("pause".equals(arg)) {
+            FastForward.setPaused(true);
+            send(sender, "The game is paused. /rts fastforward step <seconds> runs it a little; resume lets it go on");
+            return;
         }
-        FastForward.setSpeed(speed);
+        if ("resume".equals(arg)) {
+            FastForward.setPaused(false);
+            send(sender, "The game goes on");
+            return;
+        }
+        if ("step".equals(arg)) {
+            double seconds;
+            try {
+                seconds = args.length > 1 ? Double.parseDouble(args[1]) : 1;
+            } catch (NumberFormatException e) {
+                throw new CommandException("Usage: /rts fastforward step <seconds>");
+            }
+            int ticks = (int) Math.max(1, Math.min(20 * 600, Math.round(seconds * 20)));
+            FastForward.step(ticks);
+            send(sender, "Stepping " + ticks + " ticks, then pausing");
+            return;
+        }
+        double speed;
+        try {
+            speed = "off".equals(arg) ? 1 : Double.parseDouble(arg.replace("x", ""));
+        } catch (NumberFormatException e) {
+            throw new CommandException("Usage: /rts fastforward <0.05-100|off|pause|resume|step <seconds>>");
+        }
+        FastForward.setPaused(false);
+        if (speed < 1) {
+            FastForward.setSlow(speed);
+            send(sender, "The game runs at " + FastForward.getSlow() + "x of real time");
+            return;
+        }
+        FastForward.setSpeed((int) Math.round(speed));
         send(
             sender,
             speed <= 1 ? "The game runs in real time again"
@@ -54,6 +101,61 @@ final class RtsSimCommands {
         if (speed > 1) {
             CommandRts.broadcast(EnumChatFormatting.GRAY + "The server is fast forwarding a simulated game.");
         }
+    }
+
+    /**
+     * Gives a team an order the way one of its players would from the web map or the RTS view, through the same
+     * commands and with the same rules, as a player of the team's own the server keeps for the purpose. For playing a
+     * team by hand from the console, as in a simulated game played one considered move at a time.
+     */
+    static void as(ICommandSender sender, String[] args) {
+        requireOp(sender);
+        if (args.length < 2) {
+            throw new CommandException(
+                "Usage: /rts as <team> <command> [json], such as /rts as red buildings.train "
+                    + "{\"building\":1,\"unit\":\"worker\",\"count\":5}");
+        }
+        Game game = requireGame();
+        Team team = requireTeam(game, args[0]);
+        UUID hand = UUID.nameUUIDFromBytes(("warofthegods-hand-" + team.getId()).getBytes(StandardCharsets.UTF_8));
+        String name = "Commander of " + team.getName();
+        if (game.getTeamOf(hand) != team) {
+            game.setTeamOf(hand, name, team);
+        }
+        JsonObject body;
+        try {
+            String json = args.length > 2 ? String.join(" ", Arrays.copyOfRange(args, 2, args.length)) : "{}";
+            body = new JsonParser().parse(json)
+                .getAsJsonObject();
+        } catch (RuntimeException e) {
+            throw new CommandException("Not a JSON object: " + e.getMessage());
+        }
+        body.addProperty("type", args[1]);
+        WebCommand command = WebCommand.REGISTRY.get(args[1]);
+        if (command == null) {
+            throw new CommandException("Unknown command " + args[1]);
+        }
+        WebRequest request = new WebRequest(
+            Viewer.player(hand, name),
+            reply -> send(sender, team.getName() + ": " + reply),
+            args[1],
+            body);
+        command.run(request);
+    }
+
+    /** Writes the game's state, as the web map gets it, to a file beside the world, for reading a game from outside. */
+    static void dumpState(ICommandSender sender, String[] args) {
+        requireOp(sender);
+        Game game = requireGame();
+        File file = new File(args.length > 0 ? args[0] : "state.json");
+        try (Writer out = new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8)) {
+            out.write(
+                WebMap.stateMessage(game, DimensionManager.getWorld(GameWorld.dimensionId()))
+                    .toString());
+        } catch (IOException e) {
+            throw new CommandException("Could not write " + file + ": " + e.getMessage());
+        }
+        send(sender, "Wrote " + file.getAbsolutePath());
     }
 
     static void commander(ICommandSender sender, String[] args) {
