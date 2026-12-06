@@ -138,6 +138,15 @@ wait_for_log() {
     web_fail "boot-3-web: timed out waiting for: $pattern"
 }
 
+wait_for_log_matching() {
+    local pattern="$1" seconds="$2"
+    for _ in $(seq "$seconds"); do
+        grep -qE -- "$pattern" "$WEB_LOG" && return 0
+        sleep 1
+    done
+    web_fail "boot-3-web: timed out waiting for a line matching: $pattern"
+}
+
 http_status() {
     curl -s -o /dev/null -w '%{http_code}' "$@"
 }
@@ -571,9 +580,12 @@ wait_for_log "trained Red dark wizard " 60
 echo "rts train red zamorak_mage 1" >&3
 wait_for_log "trained Red Zamorak mage " 60
 echo "ok: the chaos temple trained a dark wizard and a Zamorak mage"
-# Dark wizards raise a stone circle, and four of them standing at it summon a lesser demon; with fewer it waits.
+# The chaos temple summons a lesser demon by itself, slowly.
 echo "rts train red lesser_demon 1" >&3
-wait_for_log "Team Red has no building that trains lesser demons" 30
+wait_for_log "Queued 1 lesser demons at Red chaos temple" 30
+wait_for_log_matching "chaos temple.* trained Red lesser demon " 120
+echo "ok: the chaos temple summoned a lesser demon"
+# Dark wizards raise a stone circle, and four of them standing at it summon a lesser demon faster; with fewer it waits.
 echo "rts units kill red" >&3
 sleep 2
 echo "rts units spawn red 4 dark_wizard" >&3
@@ -585,7 +597,7 @@ wait_for_log "Built Red stone circle #" 10
 echo "ok: the stone circle stood as soon as it was laid out"
 echo "rts train red lesser_demon 1" >&3
 wait_for_log "Queued 1 lesser demons at Red stone circle #" 30
-wait_for_log "trained Red lesser demon " 120
+wait_for_log_matching "stone circle.* trained Red lesser demon " 120
 echo "ok: four dark wizards at the stone circle summoned a lesser demon"
 echo "rts resources blue" >&3
 echo "rts buildings blue" >&3
