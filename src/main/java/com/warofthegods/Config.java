@@ -76,6 +76,12 @@ public class Config {
     public static int unitsPerTeam = 100;
     public static int unitHealth = 20;
     public static int trainSeconds = 5;
+    /**
+     * Seconds summoning a lesser demon takes at a chaos temple, at home and with no dark wizards needed, and at a stone
+     * circle with four dark wizards standing in it, which can be raised anywhere, even by the enemy's walls.
+     */
+    public static int demonTempleSeconds = 80;
+    public static int demonCircleSeconds = 30;
 
     /** Food, Wood and Gold each kind of building costs. */
     public static final EnumMap<BuildingType, long[]> buildingCost = new EnumMap<>(BuildingType.class);
@@ -256,6 +262,11 @@ public class Config {
     public static int trebuchetBuildingDamage = 250;
     public static int trebuchetUnitDamage = 16;
     public static int trebuchetBlast = 3;
+    /**
+     * Whether a trebuchet's stone blows a crater in the ground as TNT does. Off by default: craters by rivers fill with
+     * water and trap the units that walk into them.
+     */
+    public static boolean trebuchetCraters = false;
     /** Wood each torch a worker puts up costs. */
     public static int torchWood = 1;
     /** Food a cow, pig, sheep or chicken leaves for workers to carve off once killed. */
@@ -531,6 +542,20 @@ public class Config {
             0,
             3600,
             "Seconds it takes to train one warrior, archer or worker; a knight takes twice as long, a hero four times.");
+        demonTempleSeconds = configuration.getInt(
+            "demonTempleSeconds",
+            units,
+            demonTempleSeconds,
+            0,
+            3600,
+            "Seconds summoning a lesser demon takes at a chaos temple.");
+        demonCircleSeconds = configuration.getInt(
+            "demonCircleSeconds",
+            units,
+            demonCircleSeconds,
+            0,
+            3600,
+            "Seconds summoning a lesser demon takes at a stone circle, with four dark wizards standing in it.");
 
         String buildings = "buildings";
         configuration.setCategoryComment(
@@ -983,6 +1008,11 @@ public class Config {
             0,
             100000,
             "Health an enemy building loses to a trebuchet's stone bursting on it; less toward the edge of the burst.");
+        trebuchetCraters = configuration.getBoolean(
+            "trebuchetCraters",
+            buildings,
+            trebuchetCraters,
+            "Whether a trebuchet's stone blows a crater in the ground as TNT does. Craters by water can trap units.");
         torchWood = configuration
             .getInt("torchWood", buildings, torchWood, 0, 100000, "Wood each torch a worker puts up costs.");
 

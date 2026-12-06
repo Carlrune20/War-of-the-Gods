@@ -124,11 +124,12 @@ public class EntityTrebuchetStone extends EntityFallingBlock {
     }
 
     /**
-     * Bursts where it is: a blast that breaks blocks as TNT does and a cloud of dust, enemies round it hurt and enemy
+     * Bursts where it is: a blast (breaking blocks as TNT does only if {@link Config#trebuchetCraters}) and a cloud of
+     * dust, enemies round it hurt and enemy
      * buildings smashed. Buildings see to it that the blast breaks none of theirs and leaves the hurting to this.
      */
     private void burst() {
-        worldObj.newExplosion(this, posX, posY, posZ, BLAST_POWER, false, true);
+        worldObj.newExplosion(this, posX, posY, posZ, BLAST_POWER, false, Config.trebuchetCraters);
         ((WorldServer) worldObj).func_147487_a(
             "blockcrack_" + Block.getIdFromBlock(Blocks.cobblestone) + "_0",
             posX,

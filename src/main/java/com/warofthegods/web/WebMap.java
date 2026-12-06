@@ -689,7 +689,7 @@ public final class WebMap {
                 json.add("queue", queue);
                 double ticksPerUnit = building.getQueue()
                     .get(0)
-                    .trainTicks();
+                    .trainTicks(building.type);
                 json.addProperty("progress", round(Math.min(1, building.getTrainingTicks() / ticksPerUnit)));
             }
             if (building.type.isWorkplace() && building.isComplete()) {

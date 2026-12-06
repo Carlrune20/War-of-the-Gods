@@ -43,7 +43,9 @@ final class AiGods {
     private AiGods() {}
 
     /**
-     * Playing Zamorak, keeps back each dark wizard it trains until it has enough to summon with, raises a stone
+     * Playing Zamorak, summons lesser demons at a chaos temple until it has dark wizards enough for a circle. Keeps
+     * back
+     * each dark wizard it trains until it has enough to summon with, raises a stone
      * circle by its town center once it has the first, keeps them standing at it, and summons a lesser demon there
      * whenever it has room, favor and food and gold to spare. Held back as they come, rather than waited for idle all
      * at once, so its attacks do not keep taking them off before there are enough.
@@ -70,6 +72,10 @@ final class AiGods {
         }
         while (state.summoners.size() < Worship.SUMMONERS && !wizards.isEmpty()) {
             state.summoners.add(wizards.remove(0));
+        }
+        if (state.summoners.size() < Worship.SUMMONERS) {
+            // Too few dark wizards to summon at a circle yet: summon at a temple meanwhile, more slowly.
+            summonAtTemple(game, team, fighters);
         }
         if (state.summoners.isEmpty()) {
             return;
@@ -99,19 +105,43 @@ final class AiGods {
             Units.get()
                 .orderBuild(astray, circle);
         }
-        int demons = AiCounts.queued(game, team, UnitKind.LESSER_DEMON);
-        for (EntityUnit fighter : fighters) {
-            demons += fighter.getKind() == UnitKind.LESSER_DEMON ? 1 : 0;
-        }
         if (circle.isComplete() && circle.getQueue()
             .isEmpty()
-            && demons < MAX_DEMONS
+            && demons(game, team, fighters) < MAX_DEMONS
             && state.summoners.size() >= Worship.SUMMONERS
             && Training.room(game, team) > 0
             && affordsDemon(team)
             && team.spend(UnitKind.LESSER_DEMON.cost())) {
             circle.enqueue(UnitKind.LESSER_DEMON, true);
             WarOfTheGods.LOG.info("AI {} is summoning a lesser demon", team.getName());
+        }
+    }
+
+    /** Lesser demons it has and has queued. */
+    private static int demons(Game game, Team team, List<EntityUnit> fighters) {
+        int demons = AiCounts.queued(game, team, UnitKind.LESSER_DEMON);
+        for (EntityUnit fighter : fighters) {
+            demons += fighter.getKind() == UnitKind.LESSER_DEMON ? 1 : 0;
+        }
+        return demons;
+    }
+
+    /** Summons a lesser demon at an idle chaos temple, when it has room, favor and food and gold to spare. */
+    private static void summonAtTemple(Game game, Team team, List<EntityUnit> fighters) {
+        if (demons(game, team, fighters) >= MAX_DEMONS || Training.room(game, team) <= 0 || !affordsDemon(team)) {
+            return;
+        }
+        for (Building building : game.getBuildings(team)) {
+            if (building.type == BuildingType.CHAOS_TEMPLE && building.isComplete()
+                && building.getQueue()
+                    .isEmpty()
+                && UnitKind.LESSER_DEMON.unlockedFor(team)
+                && team.spend(UnitKind.LESSER_DEMON.cost())) {
+                building.enqueue(UnitKind.LESSER_DEMON, true);
+                WarOfTheGods.LOG
+                    .info("AI {} is summoning a lesser demon at {}", team.getName(), building.describe(game));
+                return;
+            }
         }
     }
 

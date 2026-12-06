@@ -81,7 +81,7 @@ public final class Training {
                 Buildings.INTERVAL,
                 building.getQueue()
                     .get(0)
-                    .trainTicks());
+                    .trainTicks(building.type));
             if (team == null || trained == null) {
                 continue;
             }

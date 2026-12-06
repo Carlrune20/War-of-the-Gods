@@ -43,8 +43,10 @@ public enum UnitKind {
     /** Saradomin's wizard: casts the same spells as a dark wizard; trained at the wizards' tower. */
     BLUE_WIZARD("blue_wizard", "Blue wizard", "blueWizard", 1, 0, 0, 0, 1, true, false),
     /**
-     * A lesser demon of Zamorak, huge and strong, summoned at a stone circle by four dark wizards for favor, food and
-     * gold. Nothing knocks it back, and between its blows it hurls a fireball every 10 to 15 seconds.
+     * A lesser demon of Zamorak, huge and strong, summoned for favor, food and gold: slowly at a chaos temple, or
+     * quickly
+     * at a stone circle by four dark wizards. Nothing knocks it back, and between its blows it hurls a fireball every
+     * 10 to 15 seconds.
      */
     LESSER_DEMON("lesser_demon", "Lesser demon", "lesserDemon", 10, 8, 0, 0, 3, false, false),
     /**
@@ -564,6 +566,20 @@ public enum UnitKind {
     /** Ticks training one takes. */
     public int trainTicks() {
         return Math.max(1, Config.trainSeconds * 20 * trainFactor);
+    }
+
+    /**
+     * Ticks training one takes at a kind of building: a lesser demon is summoned slowly at a chaos temple and quickly
+     * at a stone circle.
+     */
+    public int trainTicks(BuildingType at) {
+        if (this == LESSER_DEMON && at == BuildingType.CHAOS_TEMPLE) {
+            return Math.max(1, Config.demonTempleSeconds * 20);
+        }
+        if (this == LESSER_DEMON && at == BuildingType.STONE_CIRCLE) {
+            return Math.max(1, Config.demonCircleSeconds * 20);
+        }
+        return trainTicks();
     }
 
     /**
