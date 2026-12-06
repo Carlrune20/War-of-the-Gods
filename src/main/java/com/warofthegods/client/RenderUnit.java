@@ -435,8 +435,10 @@ public class RenderUnit extends RenderBiped {
         GL11.glPushMatrix();
         modelBipedMain.bipedLeftArm.postRender(0.0625F);
         float px = 0.0625F;
-        // Held up in front of the forearm, where the arrows come from; knights' plate makes the arm thicker.
-        float front = mainModel == knightModel ? -3.0F : -2.2F;
+        // Held up in front of the forearm, where the arrows come from; knights' plate, and the leather or iron of the
+        // armor upgrades, make the arm thicker, and the shield would sink into it.
+        boolean armored = entity.getEquipmentInSlot(3) != null;
+        float front = mainModel == knightModel ? -3.0F : armored ? -3.4F : -2.2F;
         GL11.glDisable(GL11.GL_TEXTURE_2D);
         int plate = SHIELD_COLORS[Math.min(shield, SHIELD_COLORS.length) - 1];
         box(-3.5F * px, -0.5F * px, (front - 0.4F) * px, 5.5F * px, 11.5F * px, front * px, SHIELD_RIM);
