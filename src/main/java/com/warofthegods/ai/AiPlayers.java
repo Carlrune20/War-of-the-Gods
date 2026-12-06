@@ -178,6 +178,13 @@ public final class AiPlayers {
         final Map<EntityUnit, Integer> fled = new HashMap<>();
         /** The attacks on the team since its last look. */
         List<AttackAlerts.Attack> attacks = new ArrayList<>();
+        /** Where enemies attacked it from near home lately, as x, z and weight, to wall that way. */
+        final List<double[]> wallThreats = new ArrayList<>();
+        /** The short walls screening its outposts, by outpost building id, as x1, z1, x2, z2. */
+        final Map<Integer, int[]> screens = new HashMap<>();
+        /** Outposts it found no room to screen, and when it last laid a screen out. */
+        final Set<Integer> screenTried = new HashSet<>();
+        int lastScreenTry = -20 * 120;
         /** Its building sites, and where and of what type the enemy knocked them down lately. */
         final AiSiteMemory.Memory siteMemory = new AiSiteMemory.Memory();
     }

@@ -19,7 +19,7 @@ import com.warofthegods.unit.Units;
  * What the computer player remembers of its building sites the enemy knocked down, so it does not lay the same one
  * out again on the same spot as soon as it is gone. It keeps clear of where a site was lost for a few minutes, waits a
  * while before it lays out another building of that type, longer each time one is lost, and never lays out a site
- * where enemy fighters stand.
+ * where enemy fighters stand. Its wall goes by the same rules, every piece of it counting as one type.
  */
 final class AiSiteMemory {
 
@@ -102,9 +102,10 @@ final class AiSiteMemory {
         return (int) Math.min(wait, LOST_TYPE_MAX_TICKS);
     }
 
-    /** Starts watching a site it laid out. */
+    /** Starts watching a site it laid out; every piece of wall counts as wall. */
     static void track(Memory memory, Building site) {
-        memory.sites.put(site.id, new Object[] { site.type, site.getCenterX(), site.getCenterZ() });
+        BuildingType type = site.type.isWall() ? BuildingType.WALL : site.type;
+        memory.sites.put(site.id, new Object[] { type, site.getCenterX(), site.getCenterZ() });
     }
 
     /** Notes which of its sites were finished and which were knocked down since its last look. */
