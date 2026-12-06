@@ -450,9 +450,8 @@ final class RtsOrders {
         gui.client.command(
             "units.volley",
             body,
-            reply -> gui.client.showToast(
-                count == 1 ? "Forming up to rain arrows" : count + " forming up to rain arrows",
-                false));
+            reply -> gui.client
+                .showToast(count == 1 ? "Forming up to rain arrows" : count + " forming up to rain arrows", false));
     }
 
     /** Ctrl and right-click has the selected trebuchets throw a stone at the ground clicked, wherever it is. */

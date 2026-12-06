@@ -131,8 +131,7 @@ public final class ArrowRain {
 
     /** The spread of where arrows land round where they were meant to, sent a distance. */
     public static double scatter(double distance, boolean steady) {
-        return steady ? STEADY_SCATTER + STEADY_SCATTER_PER_BLOCK * distance
-            : SCATTER + SCATTER_PER_BLOCK * distance;
+        return steady ? STEADY_SCATTER + STEADY_SCATTER_PER_BLOCK * distance : SCATTER + SCATTER_PER_BLOCK * distance;
     }
 
     private static final class Reach {
@@ -349,7 +348,8 @@ public final class ArrowRain {
             chargeFrom = now;
             for (EntityUnit unit : new ArrayList<>(members)) {
                 ArrowRain part = unit.rain;
-                double[] go = ArrowArc.launch(unit.posX, unit.posY + unit.getEyeHeight(), unit.posZ, part.aimX, y, part.aimZ);
+                double[] go = ArrowArc
+                    .launch(unit.posX, unit.posY + unit.getEyeHeight(), unit.posZ, part.aimX, y, part.aimZ);
                 if (go == null) {
                     // Still on its way, and out of reach from there: it leaves the volley.
                     members.remove(unit);

@@ -367,9 +367,8 @@ public final class RtsWorldRenderer {
         double[][] places = ArrowRain
             .layout(from, aim[0], aim[2], Units.Formation.byId(client.formation), client.spread);
         RtsState.TeamInfo team = state.myTeam();
-        double scatter = ArrowRain.scatter(
-            Math.max(ArrowRain.MIN_RANGE, distance),
-            team != null && team.upgrades.contains("steady_aim"));
+        double scatter = ArrowRain
+            .scatter(Math.max(ArrowRain.MIN_RANGE, distance), team != null && team.upgrades.contains("steady_aim"));
         double farthest = 0;
         int step = Math.max(1, (rainers.size() + MAX_ARCS - 1) / MAX_ARCS);
         for (int i = 0; i < places.length; i++) {
