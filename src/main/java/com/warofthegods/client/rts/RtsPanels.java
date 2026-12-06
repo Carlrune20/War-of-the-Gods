@@ -1156,6 +1156,8 @@ final class RtsPanels {
         }
         String tip = "Then click a spot you can see, up to " + (int) state.rainRange
             + " blocks off: they form up, draw for 2 seconds and rain arrows on it, landing roughly in their shape."
+            + "\nRight-click instead to keep it raining: each looses again whenever ready, until you give them another"
+            + " order or lose sight of the spot."
             + "\nEvery other team sees the spot flash red while they draw."
             + (resting > 0 ? "\n" + resting + " not ready for " + longest + "s" : "");
         actions.add(
