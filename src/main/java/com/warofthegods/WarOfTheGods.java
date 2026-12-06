@@ -15,6 +15,7 @@ import com.warofthegods.command.CommandRts;
 import com.warofthegods.command.Lobby;
 import com.warofthegods.command.TeamCommands;
 import com.warofthegods.game.Faction;
+import com.warofthegods.game.FastForward;
 import com.warofthegods.game.Perf;
 import com.warofthegods.game.PlayerEvents;
 import com.warofthegods.game.SafeMode;
@@ -31,12 +32,17 @@ import com.warofthegods.item.ItemGodsword;
 import com.warofthegods.item.ItemPrayerBook;
 import com.warofthegods.item.ItemSilverlight;
 import com.warofthegods.item.ItemZamorakStaff;
+import com.warofthegods.replay.ReplayPlayer;
+import com.warofthegods.replay.ReplayRecorder;
 import com.warofthegods.rts.Commanders;
 import com.warofthegods.rts.EntityCommanderBody;
+import com.warofthegods.rts.EntitySimCommander;
 import com.warofthegods.rts.RtsNetwork;
+import com.warofthegods.rts.SimCommanders;
 import com.warofthegods.shop.Shop;
 import com.warofthegods.unit.Combat;
 import com.warofthegods.unit.EntityCarcass;
+import com.warofthegods.unit.EntityReplayUnit;
 import com.warofthegods.unit.EntitySpell;
 import com.warofthegods.unit.EntityTeamArrow;
 import com.warofthegods.unit.EntityUnit;
@@ -116,12 +122,15 @@ public class WarOfTheGods {
         Config.synchronizeConfiguration(event.getSuggestedConfigurationFile());
         LOG.info("War of the Gods " + Tags.VERSION + " loading");
         GameWorld.register();
+        ReplayPlayer.register();
         EntityRegistry.registerModEntity(EntityUnit.class, "Unit", 0, this, 96, 3, true);
         EntityRegistry.registerModEntity(EntityCommanderBody.class, "CommanderBody", 1, this, 160, 3, true);
         EntityRegistry.registerModEntity(EntityTeamArrow.class, "TeamArrow", 2, this, 64, 20, true);
         EntityRegistry.registerModEntity(EntityCarcass.class, "Carcass", 3, this, 80, 40, false);
         EntityRegistry.registerModEntity(EntitySpell.class, "Spell", 4, this, 64, 10, true);
         EntityRegistry.registerModEntity(EntityWildMob.class, "WildMob", 5, this, 80, 3, true);
+        EntityRegistry.registerModEntity(EntityReplayUnit.class, "ReplayUnit", 6, this, 96, 3, true);
+        EntityRegistry.registerModEntity(EntitySimCommander.class, "SimCommander", 7, this, 160, 3, true);
         zamorakStaff = new ItemZamorakStaff();
         GameRegistry.registerItem(zamorakStaff, "zamorak_staff");
         ModBlocks.register();
@@ -189,6 +198,18 @@ public class WarOfTheGods {
             .bus()
             .register(webMap);
         MinecraftForge.EVENT_BUS.register(webMap);
+        FMLCommonHandler.instance()
+            .bus()
+            .register(new ReplayRecorder());
+        FMLCommonHandler.instance()
+            .bus()
+            .register(new ReplayPlayer.Events());
+        FMLCommonHandler.instance()
+            .bus()
+            .register(new FastForward());
+        FMLCommonHandler.instance()
+            .bus()
+            .register(SimCommanders.get());
         Units units = new Units();
         FMLCommonHandler.instance()
             .bus()
@@ -259,6 +280,12 @@ public class WarOfTheGods {
 
     @Mod.EventHandler
     public void serverStopping(FMLServerStoppingEvent event) {
+        ReplayRecorder.get()
+            .finish();
+        if (ReplayPlayer.get() != null) {
+            ReplayPlayer.get()
+                .stop();
+        }
         Commanders.get()
             .leaveAll();
         WebServer.stop();

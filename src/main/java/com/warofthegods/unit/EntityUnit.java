@@ -474,6 +474,11 @@ public class EntityUnit extends EntityCreature {
     }
 
     /** Makes a new unit a member of the team, with its name, skin and tool. */
+    /** Sets how it looks among others of its kind, as replays do to keep each unit looking the same throughout. */
+    void setLook(int look) {
+        this.look = Math.floorMod(look, LOOK_RANGE);
+    }
+
     void setTeam(Team team, UnitKind kind, int number) {
         this.teamId = team.getId();
         this.kind = kind;

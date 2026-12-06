@@ -36,7 +36,8 @@ public final class Perf {
         WEB_MAP("Web map and RTS view", 1),
         MOBS("Wild mobs", 1),
         BORDER("Map border", 2),
-        WIN("Win conditions", 1);
+        WIN("Win conditions", 1),
+        REPLAY("Replays, recording and playing", 1);
 
         final String label;
         final int depth;

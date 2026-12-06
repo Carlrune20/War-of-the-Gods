@@ -113,7 +113,8 @@ public final class Units {
 
     private void scan(Game game, WorldServer world) {
         loaded.clear();
-        for (Object object : world.loadedEntityList) {
+        // A copy: putting a unit right can load the chunk it stands in, and with it more entities.
+        for (Object object : new ArrayList<>(world.loadedEntityList)) {
             if (!(object instanceof EntityUnit)) {
                 continue;
             }
@@ -1239,6 +1240,9 @@ public final class Units {
         if (entity instanceof EntityUnit) {
             return game.getTeam(((EntityUnit) entity).getTeamId());
         }
+        if (entity instanceof EntityCommanderBody && ((EntityCommanderBody) entity).getTeamIdOrNull() != null) {
+            return game.getTeam(((EntityCommanderBody) entity).getTeamIdOrNull());
+        }
         if (entity instanceof EntityPlayer || entity instanceof EntityCommanderBody) {
             return game.getTeamOf(entity.getUniqueID());
         }
@@ -1265,11 +1269,8 @@ public final class Units {
             .isCommanding(other.getUniqueID()))) {
             return false;
         }
-        if (other instanceof EntityCommanderBody) {
-            EntityPlayer owner = ((EntityCommanderBody) other).getOwner();
-            if (owner == null || owner.capabilities.isCreativeMode) {
-                return false;
-            }
+        if (other instanceof EntityCommanderBody && !((EntityCommanderBody) other).isFightable()) {
+            return false;
         }
         Game game = GameManager.getGame();
         if (game == null) {
@@ -1292,11 +1293,8 @@ public final class Units {
             .isCommanding(other.getUniqueID()))) {
             return false;
         }
-        if (other instanceof EntityCommanderBody) {
-            EntityPlayer owner = ((EntityCommanderBody) other).getOwner();
-            if (owner == null || owner.capabilities.isCreativeMode) {
-                return false;
-            }
+        if (other instanceof EntityCommanderBody && !((EntityCommanderBody) other).isFightable()) {
+            return false;
         }
         Game game = GameManager.getGame();
         if (game == null || team == null) {

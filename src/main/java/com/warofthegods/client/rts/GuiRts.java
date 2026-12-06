@@ -425,6 +425,9 @@ public final class GuiRts extends GuiScreen {
         if (camera == null) {
             return;
         }
+        if (replayKey(key)) {
+            return;
+        }
         if (key == Keyboard.KEY_ESCAPE) {
             if (client.attackMoving) {
                 client.attackMoving = false;
@@ -550,6 +553,41 @@ public final class GuiRts extends GuiScreen {
     }
 
     // ---------------------------------------------------------------- drawing
+
+    /** The keys that work a replay while watching one; whether the key was one. */
+    private boolean replayKey(int key) {
+        RtsState state = panels.state();
+        RtsState.ReplayInfo replay = state.replay;
+        if (replay == null) {
+            return false;
+        }
+        String command;
+        if (key == Keyboard.KEY_P) {
+            command = replay.paused ? "/rts replay resume" : "/rts replay pause";
+        } else if (key == Keyboard.KEY_LBRACKET) {
+            command = "/rts replay speed " + Math.max(0.25, replay.speed / 2);
+        } else if (key == Keyboard.KEY_RBRACKET) {
+            command = "/rts replay speed " + Math.min(16, replay.speed * 2);
+        } else if (key == Keyboard.KEY_COMMA) {
+            command = "/rts replay seek -30";
+        } else if (key == Keyboard.KEY_PERIOD) {
+            command = "/rts replay seek +30";
+        } else if (key == Keyboard.KEY_F) {
+            command = "/rts seeall";
+        } else if (key == Keyboard.KEY_G && !state.teams.isEmpty()) {
+            int index = 0;
+            for (int i = 0; i < state.teams.size(); i++) {
+                if (state.teams.get(i).id.equals(replay.view)) {
+                    index = i + 1;
+                }
+            }
+            command = "/rts replay view " + state.teams.get(index % state.teams.size()).id;
+        } else {
+            return false;
+        }
+        mc.thePlayer.sendChatMessage(command);
+        return true;
+    }
 
     @Override
     public void drawScreen(int unusedX, int unusedY, float partialTicks) {

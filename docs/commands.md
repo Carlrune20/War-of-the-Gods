@@ -84,3 +84,26 @@ Everyone can use `/rts`. Commands marked **(op)** need operator rights.
 | `/rts web observer` | (op) Get a link that shows the map without being on a team. |
 
 See [Web map and in-game view](web-map-and-rts-view.md) for what the map shows and how to use it.
+
+## Replays and simulated games
+
+| Command | What it does |
+|---|---|
+| `/rts replay [list]` | List the newest recorded games. Every game is recorded while `replayRecording` is on in the config. |
+| `/rts replay info <name> [recount]` | Show a replay's summary: who won, how long it took, and per team the units made and lost, resources and buildings. `recount` (op) works it out again from the replay. |
+| `/rts replay play <name>` | (op) Play a replay in game. You fly over the game's map, rebuilt in a world of its own, and watch it happen. |
+| `/rts replay watch` | Join the replay that is playing. |
+| `/rts replay pause\|resume` | Pause or go on. |
+| `/rts replay speed <0.25-16>` | Play slower or faster. |
+| `/rts replay seek <m:ss\|+s\|-s>` | Go to a time, or skip forward or back some seconds. |
+| `/rts replay view [all\|<team>]` | In the RTS view, see the replay as a team saw it, fog of war and all, or everything. |
+| `/rts replay stop` | Stop watching and go back to where you were. |
+| `/rts replay web <name>` | Get a link that plays the replay on the web map. |
+| `/rts replay record [on\|off]` | (op) Turn recording on or off. |
+| `/rts seeall` | While watching a replay, flip between seeing everything and seeing as one team, for you alone. |
+| `/rts fastforward <0.05-100\|off\|pause\|resume\|step <seconds>>` | (op) Run a simulated game faster or slower than real time, or hold it still and step it forward a few seconds at a time. |
+| `/rts commander [<team> spawn [name]\|move x z\|attack x z\|follow\|hold\|remove]` | (op) Put a commander the server plays on the field for a team, give it orders, or list them. |
+| `/rts as <team> <command> <json>` | (op) Give an order for a team exactly as its players would from the web map, such as `/rts as red units.move {"units":[5],"x":0,"z":40}`. For playing simulated games by hand. |
+| `/rts dumpstate [file]` | (op) Write what the web map sees (every team, building and unit) to a JSON file in the server folder, `state.json` by default. |
+
+See [Replays](replays.md) for more.

@@ -2,6 +2,8 @@ package com.warofthegods.world;
 
 import net.minecraftforge.common.network.ForgeMessage;
 
+import com.warofthegods.replay.ReplayPlayer;
+
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.network.FMLEmbeddedChannel;
 import cpw.mods.fml.common.network.FMLNetworkEvent;
@@ -26,6 +28,10 @@ public class DimensionSync {
             event.manager.scheduleOutboundPacket(
                 channel.generatePacketFrom(
                     new ForgeMessage.DimensionRegisterMessage(GameWorld.dimensionId(), OVERWORLD_PROVIDER_TYPE)));
+            // And the world replays are watched in, drawn the same way.
+            event.manager.scheduleOutboundPacket(
+                channel.generatePacketFrom(
+                    new ForgeMessage.DimensionRegisterMessage(ReplayPlayer.dimensionId(), OVERWORLD_PROVIDER_TYPE)));
         }
     }
 }

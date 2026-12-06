@@ -521,3 +521,101 @@ code {
         justify-content: space-between;
     }
 }
+
+/* Replays: the play bar along the bottom and the game's summary. */
+body.replay #logout,
+body.replay #follow,
+body.replay #replays {
+    display: none;
+}
+
+#replay-bar {
+    position: absolute;
+    left: 50%;
+    bottom: 40px;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    width: min(760px, calc(100% - 24px));
+    box-sizing: border-box;
+    background: rgba(20, 18, 14, 0.88);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 8px;
+    color: #eee;
+    font: 13px system-ui, sans-serif;
+    z-index: 20;
+}
+
+#replay-bar button,
+#replay-bar select {
+    background: #3a342a;
+    color: #eee;
+    border: 1px solid #5a5040;
+    border-radius: 4px;
+    padding: 3px 8px;
+    font: inherit;
+    cursor: pointer;
+}
+
+#replay-bar input[type=range] {
+    flex: 1;
+    min-width: 80px;
+}
+
+#replay-bar .replay-time {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+#replay-summary {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    max-height: 80%;
+    width: min(560px, calc(100% - 24px));
+    overflow: auto;
+    box-sizing: border-box;
+    padding: 14px 18px;
+    background: rgba(20, 18, 14, 0.95);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 8px;
+    color: #eee;
+    font: 13px system-ui, sans-serif;
+    z-index: 30;
+}
+
+#replay-summary h2 {
+    margin: 0 0 6px;
+    font-size: 16px;
+}
+
+#replay-summary h3 {
+    margin: 12px 0 4px;
+    font-size: 14px;
+}
+
+#replay-summary p {
+    margin: 2px 0;
+}
+
+#replay-summary .replay-result {
+    font-weight: bold;
+}
+
+#replay-summary table {
+    border-collapse: collapse;
+    margin: 4px 0;
+}
+
+#replay-summary th,
+#replay-summary td {
+    padding: 1px 10px 1px 0;
+    text-align: left;
+}
+
+#replay-summary button {
+    margin-top: 10px;
+}
