@@ -185,7 +185,7 @@ public final class AiPlayers {
         /** Outposts it found no room to screen, and when it last laid a screen out. */
         final Set<Integer> screenTried = new HashSet<>();
         int lastScreenTry = -20 * 120;
-                /** Its building sites, and where and of what type the enemy knocked them down lately. */
+        /** Its building sites, and where and of what type the enemy knocked them down lately. */
         final AiSiteMemory.Memory siteMemory = new AiSiteMemory.Memory();
     }
 

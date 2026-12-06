@@ -41,7 +41,9 @@ class WallStrategyTest {
 
     @Test
     void wallsNothingWithNoThreat() {
-        assertTrue(WallStrategy.sidesToWall(RING, 0, 0, new double[0][]).isEmpty());
+        assertTrue(
+            WallStrategy.sidesToWall(RING, 0, 0, new double[0][])
+                .isEmpty());
     }
 
     @Test
