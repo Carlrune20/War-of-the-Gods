@@ -60,7 +60,7 @@ mostly dry and not too steep. Foundations fill in dips, and anything above the b
 | Barracks | Trains warriors; needs Tier II | 150 Wood, 50 Gold | 800 | 25 s |
 | Archery range | Trains archers; needs Tier II | 150 Wood | 700 | 25 s |
 | Stables | Trains cavalry, and tame horses for players to ride; needs Tier II | 175 Wood, 50 Gold | 800 | 30 s |
-| Chaos temple | Zamorak's teams only, Tier II: trains chaos priests, who pray there for favor, dark wizards and Zamorak mages; summons lesser demons (40 s each); researches greater and black demons | 150 Wood, 100 Gold | 900 | 30 s |
+| Chaos temple | Zamorak's teams only, Tier II: trains chaos priests, who pray there for favor, dark wizards and Zamorak mages; summons lesser demons (30 s each); researches greater and black demons | 150 Wood, 100 Gold | 900 | 30 s |
 | Stone circle | Zamorak's teams only, Tier II: an old ring of grey standing stones, raised by dark wizards, not workers; four dark wizards standing in it summon a lesser demon in 20 s, and it can be raised anywhere, even by the enemy's walls | 100 Gold | 600 | at once |
 | Monastery | Saradomin's teams only, Tier II: trains monks, who earn favor just by living | 150 Wood, 75 Gold | 800 | 30 s |
 | Wizards' tower | Saradomin's teams only, Tier II: trains blue wizards | 100 Wood, 150 Gold | 900 | 30 s |
@@ -188,7 +188,7 @@ as fast as they would build it.
 | Dark wizard | 60 Food, 50 Gold | Casts from bare hands, without a staff: air (4), water (5), earth (6) and fire (7, and sets alight) strikes from archer range, and now and then weakens or confuses an enemy instead; raises stone circles; trained at the chaos temple |
 | Zamorak mage | 80 Food, 120 Gold | Twice a dark wizard's health, carries a Zamorak staff and casts only fire strikes, 4 harder, from 2 blocks farther; trained at the chaos temple |
 | Blue wizard | 60 Food, 50 Gold | Saradomin's wizard, casting the same spells as a dark wizard; trained at the wizards' tower |
-| Lesser demon | 300 Food, 300 Gold, 7 Favor | Huge, horned and tailed: ten times a warrior's health, hits 8 harder, and nothing knocks it back; between its blows it hurls a fireball (10, and burns all enemies round where it bursts) every 10 to 15 s at an enemy within 16 blocks; summoned at a chaos temple in 40 s, or at a stone circle in 20 s while four of its team's dark wizards stand in it |
+| Lesser demon | 300 Food, 300 Gold, 7 Favor | Huge, horned and tailed: ten times a warrior's health, hits 8 harder, and nothing knocks it back; between its blows it hurls a fireball (10, and burns all enemies round where it bursts) every 10 to 15 s at an enemy within 16 blocks; summoned at a chaos temple in 30 s, or at a stone circle in 20 s while four of its team's dark wizards stand in it |
 | White Knight | 60 Food, 75 Gold | Saradomin's knight in white plate: twice a warrior's health, hits 3 harder; trained at the White Knights' castle |
 | Black Knight | 60 Food, 75 Gold | Zamorak's knight in black plate: twice a warrior's health, hits 3 harder; trained at the Kinshra fortress |
 | Sir Tradigee | 200 Food, 350 Gold | A justiciar hero who fights up close with a runite sword: eight times a warrior's health, hits 6 harder; trained at the White Knights' castle |
@@ -261,7 +261,7 @@ and trail their element's particles. Fire sets what it hits alight.
 build menu offers the stone circle. It stands the moment it is placed, and the dark wizards that raised it walk into
 it.
 
-Lesser demons can be summoned two ways. A chaos temple summons one at home in 40 seconds, with no dark wizards needed.
+Lesser demons can be summoned two ways. A chaos temple summons one at home in 30 seconds, with no dark wizards needed.
 A stone circle summons one in 20 seconds while four dark wizards stand inside it, and since dark wizards can raise a
 circle anywhere, it is the way to bring demons up fast right by the enemy's base. The wizards summon it in a swirl of
 portal sparks, and it rises amid lava and smoke with a wither's roar. At a circle, summoning waits while fewer than four

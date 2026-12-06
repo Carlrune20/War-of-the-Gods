@@ -80,7 +80,7 @@ public class Config {
      * Seconds summoning a lesser demon takes at a chaos temple, at home and with no dark wizards needed, and at a stone
      * circle with four dark wizards standing in it, which can be raised anywhere, even by the enemy's walls.
      */
-    public static int demonTempleSeconds = 40;
+    public static int demonTempleSeconds = 30;
     public static int demonCircleSeconds = 20;
 
     /** Food, Wood and Gold each kind of building costs. */
