@@ -15,7 +15,7 @@ import com.warofthegods.game.UnitKind;
 import com.warofthegods.game.Upgrade;
 
 /**
- * Arrow rain: archers sent to loose a volley high over a far spot form up facing it, draw and hold for a few seconds,
+ * Arrow rain: archers sent to loose a volley high over a far spot form up facing it, draw and hold for two seconds,
  * then let fly a couple of arrows each, one after another and not all at once. The arrows come down round the spot in
  * roughly the shape the archers stood in, scattered more the farther it is. From the moment they draw, every other
  * team sees the spot flash red, and has those seconds and the arrows' flight to get out from under it. Each archer
@@ -27,11 +27,17 @@ import com.warofthegods.game.Upgrade;
  */
 public final class ArrowRain {
 
-    /** Most ticks the archers take to form up; then whoever is in place draws, and the rest go back on guard. */
-    static final int FORM_TICKS = 200;
+    /**
+     * Most ticks the archers take to form up; then they draw, those still on their way where they stand, if the spot is
+     * in their reach from there.
+     */
+    static final int FORM_TICKS = 60;
+
+    /** Share of the archers that have to be in place for all of them to draw, without waiting for the rest. */
+    static final double FORMED = 0.8;
 
     /** Ticks they draw and hold before the first arrow goes. */
-    public static final int CHARGE_TICKS = 100;
+    public static final int CHARGE_TICKS = 40;
 
     /** Arrows each archer looses, and Sagittare. */
     static final int ARROWS = 2;
@@ -51,7 +57,7 @@ public final class ArrowRain {
     static final int SAGITTARE_GAP_MAX = 6;
 
     /** Ticks after its last arrow before a unit can be sent on another arrow rain. */
-    public static final int COOLDOWN_TICKS = 20 * 20;
+    public static final int COOLDOWN_TICKS = 10 * 20;
 
     /** Nearest a volley may be sent, from where the archers stand. */
     public static final double MIN_RANGE = 6;
@@ -74,7 +80,7 @@ public final class ArrowRain {
     /** Blocks between archers formed up for a volley. */
     private static final double SPACING = 1.6;
 
-    private static final double ARRIVED = 1.0;
+    private static final double ARRIVED = 1.5;
 
     private static int nextId = 1;
 
@@ -338,11 +344,11 @@ public final class ArrowRain {
             if (chargeFrom >= 0) {
                 return;
             }
-            boolean allReady = true;
+            int inPlace = 0;
             for (EntityUnit unit : members) {
-                allReady &= unit.rain.ready;
+                inPlace += unit.rain.ready ? 1 : 0;
             }
-            if (!allReady && now - started < FORM_TICKS) {
+            if (inPlace < Math.ceil(members.size() * FORMED) && now - started < FORM_TICKS) {
                 return;
             }
             chargeFrom = now;
