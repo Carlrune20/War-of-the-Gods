@@ -64,7 +64,16 @@ For trying out balance changes the server can play games on its own, faster than
 
 `/rts fastforward` runs extra game ticks in each server tick, as many as fit; `/rts fastforward` alone says how fast
 it really goes. Commanders are bodies the server plays for a team: they follow its army and fight, and can be sent
-somewhere with `/rts commander <team> move x z` or `attack x z`. They show in replays as players do.
+somewhere with `/rts commander <team> move x z` or `attack x z`. Between fights they play as a player would:
+
+- They start with nothing and buy better weapons and armor at their town center and armory, paid from the team's
+  resources, keeping 150 of each for the army (in a deathmatch they buy freely).
+- They loot ruin chests within 48 blocks, taking whatever betters their gear, and a prayer book.
+- With a prayer book they keep up the prayer against what they fight, and go to their temple to recharge when low.
+- Below a third of their health they walk home and heal at their town center before going back out.
+- When they die they drop everything, and come back at the town center with nothing 30 seconds later.
+
+They show in replays as players do, in what they hold and wear and with their prayer over their head.
 
 A game can also be played by hand, one decision at a time. `/rts fastforward pause` holds the game still while you
 think, `/rts fastforward step 20` lets twenty seconds play and holds it again, and `/rts fastforward 0.25` runs it at

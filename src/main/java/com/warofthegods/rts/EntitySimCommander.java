@@ -22,8 +22,9 @@ import com.warofthegods.unit.Units;
 import io.netty.buffer.ByteBuf;
 
 /**
- * A commander the server plays, for simulated games: a body like a player's commander body, in their team's armor and
- * with a sword, that walks the field with its army and fights. It is told where to go and what to do with
+ * A commander the server plays, for simulated games: a body like a player's commander body that walks the field with
+ * its army and fights, and between fights heals, shops, loots and prays as a player would (see {@link CommanderBrain}).
+ * It is told where to go and what to do with
  * /rts commander (see {@link SimCommanders}); between orders it fights any enemy that comes near, and with no order
  * it keeps with its team's army. When it dies it comes back at its town center a while later, as a player would.
  *
@@ -63,6 +64,8 @@ public class EntitySimCommander extends EntityCommanderBody {
     private double toX, toY, toZ;
     private float toYaw;
     private int steps;
+    /** What it does besides fighting: heal, shop, loot and pray. */
+    final CommanderBrain brain = new CommanderBrain(this);
 
     public EntitySimCommander(World world) {
         super(world);
@@ -77,8 +80,28 @@ public class EntitySimCommander extends EntityCommanderBody {
         commander.getEntityAttribute(SharedMonsterAttributes.maxHealth)
             .setBaseValue(40);
         commander.setHealth(40);
-        commander.dress(team);
+        // It starts with nothing, as a player does, and buys and loots its gear.
         return commander;
+    }
+
+    /** The protection prayer it has up. */
+    public com.warofthegods.unit.Prayer getPrayer() {
+        return brain.prayer;
+    }
+
+    /** Shows a prayer over a replay commander's head. */
+    public void showPrayer(com.warofthegods.unit.Prayer prayer) {
+        CommanderBrain.showPrayer(this, prayer);
+    }
+
+    /** Takes on what an old body of the same commander had: its gear, health and prayer. */
+    void inherit(EntitySimCommander old) {
+        for (int slot = 0; slot < 5; slot++) {
+            ItemStack stack = old.getEquipmentInSlot(slot);
+            setCurrentItemOrArmor(slot, stack == null ? null : stack.copy());
+        }
+        setHealth(old.getHealth());
+        brain.inherit(old.brain);
     }
 
     /** A commander as a replay shows it: where the replay puts it, nothing more. */
@@ -120,7 +143,8 @@ public class EntitySimCommander extends EntityCommanderBody {
     protected void applyEntityAttributes() {
         super.applyEntityAttributes();
         getAttributeMap().registerAttribute(SharedMonsterAttributes.attackDamage);
-        getEntityAttribute(SharedMonsterAttributes.attackDamage).setBaseValue(7);
+        // A fist, as a player's; its weapon adds the rest.
+        getEntityAttribute(SharedMonsterAttributes.attackDamage).setBaseValue(1);
         getEntityAttribute(SharedMonsterAttributes.movementSpeed).setBaseValue(SPEED);
         // Far enough for the pathfinder to plan each leg of a long walk; with the default 16 every leg failed.
         getEntityAttribute(SharedMonsterAttributes.followRange).setBaseValue(LEG + 8);
@@ -255,6 +279,9 @@ public class EntitySimCommander extends EntityCommanderBody {
             target = Units.get()
                 .findEnemyNear(worldObj, team, posX, posY + 1, posZ, sight);
         }
+        if (brain.tick(game, team, target)) {
+            return;
+        }
         if (target != null) {
             getLookHelper().setLookPositionWithEntity(target, 30, 30);
             double distance = getDistanceToEntity(target);
@@ -262,7 +289,7 @@ public class EntitySimCommander extends EntityCommanderBody {
                 getNavigator().clearPathEntity();
                 if (strikeCooldown == 0) {
                     swingItem();
-                    attackEntityAsMob(target);
+                    strike(target);
                     strikeCooldown = STRIKE_TICKS;
                 }
             } else if (mode != Mode.HOLD && getNavigator().noPath()) {
@@ -286,15 +313,34 @@ public class EntitySimCommander extends EntityCommanderBody {
         }
         double dx = gx - posX;
         double dz = gz - posZ;
-        if (dx * dx + dz * dz > (mode == Mode.FOLLOW ? 36 : 4) && getNavigator().noPath()) {
-            // A long way is walked a piece at a time, as the vanilla pathfinder looks only so far.
-            double length = Math.sqrt(dx * dx + dz * dz);
-            double step = Math.min(length, LEG);
-            double x = posX + dx / length * step;
-            double z = posZ + dz / length * step;
-            int y = worldObj.getHeightValue((int) Math.floor(x), (int) Math.floor(z));
-            getNavigator().tryMoveToXYZ(x, y, z, 1.0);
+        if (dx * dx + dz * dz > (mode == Mode.FOLLOW ? 36 : 4)) {
+            walkToward(gx, gz);
         }
+    }
+
+    /** Walks toward a place, a leg at a time, as the vanilla pathfinder looks only so far. */
+    void walkToward(double gx, double gz) {
+        if (!getNavigator().noPath()) {
+            return;
+        }
+        double dx = gx - posX;
+        double dz = gz - posZ;
+        double length = Math.sqrt(dx * dx + dz * dz);
+        if (length < 0.5) {
+            return;
+        }
+        double step = Math.min(length, LEG);
+        double x = posX + dx / length * step;
+        double z = posZ + dz / length * step;
+        int y = worldObj.getHeightValue((int) Math.floor(x), (int) Math.floor(z));
+        getNavigator().tryMoveToXYZ(x, y, z, 1.0);
+    }
+
+    /** Hits an enemy with its weapon: its attack damage, the weapon's included, as a player's blow. */
+    private void strike(EntityLivingBase enemy) {
+        float damage = (float) getEntityAttribute(SharedMonsterAttributes.attackDamage).getAttributeValue();
+        enemy.attackEntityFrom(DamageSource.causeMobDamage(this), damage);
+        setLastAttacker(enemy);
     }
 
     /** Moves a replay's commander to a place over some ticks. */
@@ -321,6 +367,9 @@ public class EntitySimCommander extends EntityCommanderBody {
         if (puppet) {
             return false;
         }
+        if (!worldObj.isRemote) {
+            amount = brain.hurt(source, amount);
+        }
         return super.attackEntityFrom(source, amount);
     }
 
@@ -328,6 +377,8 @@ public class EntitySimCommander extends EntityCommanderBody {
     public void onDeath(DamageSource source) {
         super.onDeath(source);
         if (!worldObj.isRemote && !puppet) {
+            // It loses everything it carried, as a player does.
+            brain.dropAll((net.minecraft.world.WorldServer) worldObj);
             SimCommanders.get()
                 .died(this);
         }

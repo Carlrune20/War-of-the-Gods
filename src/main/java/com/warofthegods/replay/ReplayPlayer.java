@@ -52,6 +52,7 @@ import com.warofthegods.game.Upgrade;
 import com.warofthegods.rts.Commanders;
 import com.warofthegods.rts.EntitySimCommander;
 import com.warofthegods.unit.EntityReplayUnit;
+import com.warofthegods.unit.Prayer;
 import com.warofthegods.web.WebRequest;
 import com.warofthegods.world.GameWorld;
 
@@ -943,6 +944,8 @@ public final class ReplayPlayer {
                     gearShown.put(entry.getKey(), gear);
                 }
             }
+            Prayer prayer = player.has("prayer") ? Prayer.byId(string(player, "prayer")) : null;
+            body.showPrayer(prayer == null ? Prayer.NONE : prayer);
             if (player.has("fighting") && (clock + body.getEntityId()) % SWING_TICKS == 0) {
                 body.swingItem();
             }

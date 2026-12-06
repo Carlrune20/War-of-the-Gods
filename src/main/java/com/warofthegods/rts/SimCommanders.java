@@ -48,6 +48,8 @@ public final class SimCommanders {
     }
 
     private final Map<String, Entry> commanders = new LinkedHashMap<>();
+    /** Ruin chests a commander has looted this game, by place, so none goes back for more. */
+    private final java.util.Set<Long> looted = new java.util.HashSet<>();
     private int gameNumber = -1;
 
     public static SimCommanders get() {
@@ -127,6 +129,18 @@ public final class SimCommanders {
             + (body.getTarget() != null ? ", fighting" : "");
     }
 
+    boolean looted(int x, int y, int z) {
+        return looted.contains(chestKey(x, y, z));
+    }
+
+    void markLooted(int x, int y, int z) {
+        looted.add(chestKey(x, y, z));
+    }
+
+    private static long chestKey(int x, int y, int z) {
+        return ((long) (x & 0x3FFFFFF) << 38) | ((long) (z & 0x3FFFFFF) << 12) | (y & 0xFFF);
+    }
+
     void died(EntitySimCommander body) {
         for (Map.Entry<String, Entry> entry : commanders.entrySet()) {
             if (entry.getValue().body == body) {
@@ -150,6 +164,7 @@ public final class SimCommanders {
                 }
             }
             commanders.clear();
+            looted.clear();
             gameNumber = game == null ? -1 : game.getNumber();
             return;
         }
@@ -176,9 +191,11 @@ public final class SimCommanders {
                 continue;
             }
             if (body != null && !body.isDead) {
-                // Its chunk unloaded: it comes back where it was.
+                // Its chunk unloaded: it comes back where it was, with all it had.
                 entry.body = null;
-                place(team, entry, new double[] { entry.lastX, entry.lastY, entry.lastZ });
+                if (place(team, entry, new double[] { entry.lastX, entry.lastY, entry.lastZ })) {
+                    entry.body.inherit(body);
+                }
                 continue;
             }
             if (entry.respawnTicks > 0) {

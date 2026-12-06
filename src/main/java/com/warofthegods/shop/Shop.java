@@ -410,6 +410,51 @@ public final class Shop {
         return stack;
     }
 
+    /**
+     * Something a commander the server plays could buy at a shop: the goods as its team would get them, and the cost.
+     */
+    public static final class Offer {
+
+        public final ItemStack goods;
+        private final Ware ware;
+
+        Offer(ItemStack goods, Ware ware) {
+            this.goods = goods;
+            this.ware = ware;
+        }
+
+        public Map<Resource, Long> cost() {
+            return ware.cost();
+        }
+    }
+
+    /** What a building's shop sells the team now: wares for its god and tier, as its players would get them. */
+    public static List<Offer> offers(Team team, BuildingType type) {
+        List<Offer> offers = new ArrayList<>();
+        Stall stall = stallOf(type);
+        if (stall == null) {
+            return offers;
+        }
+        for (Ware ware : stall.wares) {
+            if (ware != null && ware.soldTo(team) && ware.age <= team.getAge()) {
+                offers.add(new Offer(goods(ware, team), ware));
+            }
+        }
+        return offers;
+    }
+
+    /** Buys an offer for a commander the server plays, from the team's resources; whether the team could pay. */
+    public static boolean buy(Game game, Team team, Offer offer, String buyer) {
+        if (!team.spend(offer.ware.cost())) {
+            return false;
+        }
+        String what = (offer.ware.item.stackSize > 1 ? offer.ware.item.stackSize + " " : "")
+            + offer.goods.getDisplayName();
+        tellTeam(game, team, EnumChatFormatting.GOLD + buyer + " bought " + what + " (" + costText(offer.ware) + ")");
+        WarOfTheGods.LOG.info("{} bought {} for {}", buyer, what, costText(offer.ware));
+        return true;
+    }
+
     /** Gives a stack a name and lines of lore, as shown when it is hovered over. */
     private static void label(ItemStack stack, String name, List<String> lore) {
         if (!stack.hasTagCompound()) {
