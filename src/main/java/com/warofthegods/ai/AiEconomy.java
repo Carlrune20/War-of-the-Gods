@@ -660,7 +660,8 @@ final class AiEconomy {
      * Walls its town in once it has an armory: a ring of wall from tower to tower round the town center, with no gap
      * but a gate in the middle of each side, laid out one side at a time when it has gold to spare. A side with a
      * building or water in the way is bent out round it; one it finds no room for it tries again now and then.
-     * Whatever of its wall is knocked down it builds again first, spare or not, gates as gates.
+     * Whatever of its wall is knocked down it builds again first, spare or not, gates as gates; but not while enemy
+     * fighters stand by the gap, and, where the enemy knocked down wall it was building, only after a while.
      */
     static void wall(Game game, WorldServer world, Team team, State state, Building hall, List<EntityUnit> workers,
         boolean spare, int now) {
@@ -754,6 +755,16 @@ final class AiEconomy {
         if (plan.problem != null) {
             return false;
         }
+        // Not straight back where the enemy just knocked its wall down, nor while enemy fighters stand by the gap.
+        AiSiteMemory.Memory memory = state.siteMemory;
+        if (memory.waiting(BuildingType.WALL, state.now)) {
+            return false;
+        }
+        for (Buildings.Plan piece : plan.pieces) {
+            if (!AiSiteMemory.safe(game, team, memory, state.now, piece)) {
+                return false;
+            }
+        }
         Map<Resource, Long> cost = Walls.wallCost(plan.pieces.size());
         if (!affords(team, cost, margin)) {
             return false;
@@ -779,6 +790,9 @@ final class AiEconomy {
             Building gate = segments.get(segments.size() / 2);
             state.gates.add(gate.id);
             state.gateSpots.add(new int[] { gate.minX, gate.minZ });
+        }
+        for (Building site : sites) {
+            AiSiteMemory.track(memory, site);
         }
         List<EntityUnit> builders = spareWorkers(workers, WALL_BUILDERS);
         for (int i = 0; i < sites.size(); i++) {
