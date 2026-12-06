@@ -441,7 +441,13 @@ public class RenderUnit extends RenderBiped {
         int plate = SHIELD_COLORS[Math.min(shield, SHIELD_COLORS.length) - 1];
         box(-3.5F * px, -0.5F * px, (front - 0.4F) * px, 5.5F * px, 11.5F * px, front * px, SHIELD_RIM);
         box(-3 * px, 0, (front - 1.0F) * px, 5 * px, 11 * px, (front - 0.4F) * px, plate);
-        box(-0.5F * px, 3.5F * px, (front - 1.6F) * px, 2.5F * px, 6.5F * px, (front - 1.0F) * px,
+        box(
+            -0.5F * px,
+            3.5F * px,
+            (front - 1.6F) * px,
+            2.5F * px,
+            6.5F * px,
+            (front - 1.0F) * px,
             ((EntityUnit) entity).getTeamColor());
         GL11.glEnable(GL11.GL_TEXTURE_2D);
         GL11.glColor4f(1, 1, 1, 1);

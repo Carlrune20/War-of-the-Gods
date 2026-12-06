@@ -11,8 +11,9 @@ import com.warofthegods.game.Upgrade;
 /**
  * Armor and shields for units. Armor, from the padded and plate armor upgrades, takes a share off blows up close, and
  * plate a little off arrows too; knights wear plate of their own. Warriors and knights also carry a shield, which takes
- * a share off arrows and thrown axes that hit them from the front, more with the kiteshield upgrades, and the best
- * shields keep them from being knocked back from the front. A shield is down for a moment after each swing, so a
+ * a share off arrows and thrown axes that hit them from the front, more with the kiteshield upgrades, and as much
+ * off the knockback of those arrows; runite kiteshields take all of it. A shield is down for a moment after each swing,
+ * so a
  * warrior trading blows is easy to shoot, and arrows from the side or behind, spells and trebuchet stones get past it.
  */
 public final class Shields {
@@ -23,8 +24,11 @@ public final class Shields {
     static final float[] ARROW_ARMOR = { 0, 0, 0.1F };
     /** Share of an arrow from the front that a shield takes off: plain, kiteshield, runite kiteshield. */
     static final float[] ARROW_BLOCK = { 0.2F, 0.4F, 0.6F };
-    /** Share of knockback from the front a shield lets through: plain, kiteshield, runite kiteshield. */
-    static final float[] KNOCKBACK = { 1, 0.5F, 0 };
+    /**
+     * Share of knockback from the front a shield lets through: as much less as the arrow damage it takes off, and none
+     * at all with runite kiteshields.
+     */
+    static final float[] KNOCKBACK = { 1 - ARROW_BLOCK[0], 1 - ARROW_BLOCK[1], 0 };
     /** Health each armor upgrade adds. */
     public static final int PADDED_HEALTH = 2, PLATE_HEALTH = 2;
     /** How far round from straight ahead a shield covers: the cosine of 60 degrees. */
@@ -108,7 +112,8 @@ public final class Shields {
         if (length < 1.0E-4) {
             return true;
         }
-        double yaw = Math.toRadians(unit.renderYawOffset);
+        // Where it looks, which in a fight is at its foe; its body lags behind and swings round as it is pushed about.
+        double yaw = Math.toRadians(unit.rotationYawHead);
         // Minecraft's facing: yaw 0 looks along +z, 90 along -x.
         double lookX = -Math.sin(yaw), lookZ = Math.cos(yaw);
         return (dx * lookX + dz * lookZ) / length >= FRONT;
@@ -126,11 +131,9 @@ public final class Shields {
         } else if (isMissile(source)) {
             amount *= 1 - ARROW_ARMOR[armor];
         }
-        if (carries(unit.kind) && !shieldDown && (isBlow(source) || isMissile(source)) && fromFront(unit, source)) {
+        if (carries(unit.kind) && !shieldDown && isMissile(source) && fromFront(unit, source)) {
             int shield = shieldTier(team);
-            if (isMissile(source)) {
-                amount *= 1 - ARROW_BLOCK[shield];
-            }
+            amount *= 1 - ARROW_BLOCK[shield];
             knockback = KNOCKBACK[shield];
         }
         return new float[] { amount, knockback };

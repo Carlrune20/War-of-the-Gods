@@ -135,8 +135,8 @@ the team has that one.
 | Fire arrows | Armory, Tier II, after fletching | Archers' arrows set enemies they hit on fire for a few seconds; they never set the team or its allies alight |
 | Padded armor | Armory | Fighting units take 15% less from blows up close and have 2 more health; warriors, archers and riders wear leather in their team's colour |
 | Plate armor | Armory, Tier II, after padded armor | Fighting units take 30% less from blows and 10% less from arrows, and have 2 more health; warriors, archers and riders wear iron |
-| Kiteshields | Armory | Warriors' and knights' shields take 40% off arrows from the front instead of 20%, and halve knockback from the front |
-| Runite kiteshields | Armory, Tier III, after kiteshields | Shields take 60% off arrows from the front, and nothing from the front knocks warriors or knights back |
+| Kiteshields | Armory | Warriors' and knights' shields take 40% off arrows from the front instead of 20%, and 40% off their knockback |
+| Runite kiteshields | Armory, Tier III, after kiteshields | Shields take 60% off arrows from the front, and those arrows no longer knock warriors or knights back |
 | Bigger baskets | Storehouse | Workers carry 10 more |
 | Iron axes | Storehouse | Workers chop half again as fast |
 | Iron pickaxes | Storehouse | Workers mine gold half again as fast |
@@ -208,7 +208,7 @@ as fast as they would build it.
 
 - Armor takes a share off blows up close: 15% with padded armor and 30% with plate. Plate also takes 10% off arrows. Knights wear plate of their own from the start, so they get no extra health from the armor upgrades.
 - Warriors and knights carry a shield on the left arm: wood, then steel with kiteshields, then runite. It takes 20%, 40% or 60% off arrows and thrown axes that hit from the front, within about 60 degrees of where the unit faces. It never stops blows up close.
-- Kiteshields halve knockback from the front, and runite kiteshields stop it.
+- An arrow a shield stops part of also knocks the unit back that much less: 20% less with a plain shield, 40% with kiteshields, and not at all with runite kiteshields.
 - The shield is down for half a second after each swing, so a warrior trading blows is easy to shoot. Arrows from the side or behind, spells and trebuchet stones always get past it.
 - Workers hold the tool for their job: a hoe at a farm, a pickaxe at a gold mine, an axe for building and chopping, and a
   sword for hunting. They swing it as they work. Their tools are stone until the storehouse researches iron ones, and

@@ -2236,14 +2236,22 @@ public class EntityUnit extends EntityCreature {
             AttackAlerts.get()
                 .unitAttacked(game, this, attacker, worldObj.getTotalWorldTime());
         }
-        // Guarding units hit back; units on the move keep going.
+        // Guarding units hit back; units on the move keep going, but those on an attack move go for whoever shoots
+        // at them from beyond where they look for enemies, as archers do, rather than walk on under their arrows.
         if (hurt && kind.fights()
             && stance != Stance.PASSIVE
             && attacker instanceof EntityLivingBase
             && attacker != this
             && (order == Order.IDLE || defending)) {
             fighting.defend((EntityLivingBase) attacker, true);
-        }
+        } else if (hurt && kind.fights()
+            && attackMove
+            && order == Order.MOVE
+            && stance != Stance.PASSIVE
+            && attacker instanceof EntityLivingBase
+            && attacker != this) {
+                engage((EntityLivingBase) attacker);
+            }
         return hurt;
     }
 

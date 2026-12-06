@@ -106,12 +106,12 @@ public enum Upgrade {
             + "every other team sees the spot flash red as they draw",
         BuildingType.ARCHERY_RANGE, 3, "steady_aim", 100, 200, 250, 60),
     KITESHIELDS("kiteshields", "Kiteshields",
-        "Warriors and knights carry kiteshields: arrows from the front do 40% less, not 20%, and knock them back half "
-            + "as far",
+        "Warriors and knights carry kiteshields: arrows from the front do 40% less, not 20%, and knock them back 40% less "
+            + "too",
         BuildingType.ARMORY, 1, null, 0, 80, 40, 30),
     RUNITE_KITESHIELDS("runite_kiteshields", "Runite kiteshields",
-        "Warriors and knights carry runite kiteshields: arrows from the front do 60% less, and nothing from the front "
-            + "knocks them back",
+        "Warriors and knights carry runite kiteshields: arrows from the front do 60% less and no longer knock them "
+            + "back",
         BuildingType.ARMORY, 3, "kiteshields", 0, 50, 175, 45);
 
     public final String id;
