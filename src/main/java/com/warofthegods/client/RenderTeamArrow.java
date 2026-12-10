@@ -25,6 +25,8 @@ public class RenderTeamArrow extends RenderArrow {
     /** Degrees the axe turns each tick. */
     private static final float SPIN = 40;
     private static final float AXE_SIZE = 0.7F;
+    /** Under this far a tick, squared, an arrow counts as stuck in the ground. */
+    private static final double STUCK_SPEED_SQ = 0.01;
 
     @Override
     public void doRender(Entity entity, double x, double y, double z, float yaw, float partialTicks) {
@@ -72,10 +74,15 @@ public class RenderTeamArrow extends RenderArrow {
      * eyes are, so the pack makes them shine and bloom.
      */
     private void renderFlames(EntityTeamArrow arrow, double x, double y, double z, float partialTicks) {
+        double dx = arrow.posX - arrow.lastTickPosX;
+        double dy = arrow.posY - arrow.lastTickPosY;
+        double dz = arrow.posZ - arrow.lastTickPosZ;
         FireLights.add(
-            arrow.lastTickPosX + (arrow.posX - arrow.lastTickPosX) * partialTicks,
-            arrow.lastTickPosY + (arrow.posY - arrow.lastTickPosY) * partialTicks,
-            arrow.lastTickPosZ + (arrow.posZ - arrow.lastTickPosZ) * partialTicks,
+            arrow.lastTickPosX + dx * partialTicks,
+            arrow.lastTickPosY + dy * partialTicks,
+            arrow.lastTickPosZ + dz * partialTicks,
+            x * x + y * y + z * z,
+            dx * dx + dy * dy + dz * dz < STUCK_SPEED_SQ,
             FireLights.FIRE);
         boolean glow = ShaderPack.programInUse();
         float lastX = OpenGlHelper.lastBrightnessX;
