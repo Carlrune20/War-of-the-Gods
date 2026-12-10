@@ -152,8 +152,7 @@ public final class FireLights {
             return;
         }
         for (int program = 1; program <= HIGHEST_PROGRAM; program++) {
-            if (!GL20.glIsProgram(program)
-                || GL20.glGetProgrami(program, GL20.GL_LINK_STATUS) == GL11.GL_FALSE
+            if (!GL20.glIsProgram(program) || GL20.glGetProgrami(program, GL20.GL_LINK_STATUS) == GL11.GL_FALSE
                 || GL20.glGetUniformLocation(program, COUNT) < 0) {
                 continue;
             }
