@@ -92,8 +92,28 @@ public final class ShaderPack {
             }
             Files.write(versionFile.toPath(), version.getBytes(UTF_8));
             WarOfTheGods.LOG.info("Installed the War of the Gods shader pack in {}", dir);
+            reloadIfInUse();
         } catch (IOException e) {
             WarOfTheGods.LOG.warn("Could not install the War of the Gods shader pack", e);
+        }
+    }
+
+    /**
+     * Has OptiFine load the pack again when it is the one in use. OptiFine reads the pack in use, its shader options
+     * included, as the game starts, before mods are set up, so without this a new version of the pack, such as one
+     * with a new slider, would only show the next time the game started.
+     */
+    private static void reloadIfInUse() {
+        if (!isOwnPackInUse()) {
+            return;
+        }
+        try {
+            Class.forName("shadersmod.client.Shaders")
+                .getMethod("loadShaderPack")
+                .invoke(null);
+            WarOfTheGods.LOG.info("Had OptiFine load the updated War of the Gods shader pack");
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
+            WarOfTheGods.LOG.warn("Could not have OptiFine load the new shader pack; restart the game to see it", e);
         }
     }
 
