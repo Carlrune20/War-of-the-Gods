@@ -9,6 +9,9 @@ Armies are commanded from a live web map or from inside Minecraft.
 The mod is in beta. Download the latest jar from [Releases](https://github.com/Carlrune20/War-of-the-Gods/releases).
 Versions follow `MAJOR.MINOR.PATCH-beta` until 1.0.0; see [Versions and releases](docs/developing.md#versions-and-releases).
 
+> **Made with AI.** This mod was built with heavy AI assistance from Claude (Anthropic). All of the code, and most
+> of the assets, models and structures, were written or generated with Claude.
+
 ## Quick start
 
 1. Install the mod on the server and on every player's client.
