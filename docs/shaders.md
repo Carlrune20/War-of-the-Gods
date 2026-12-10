@@ -21,10 +21,11 @@ Under shaders OptiFine builds a set number of chunks each frame (**Video Setting
 mostly idle. The mod now spends up to `chunkUpdateMillis` (4 by default) of each frame building chunks still waiting
 to be drawn. For faster still, raise **Chunk Updates** to 3 to 5 and turn on **Dynamic Updates**.
 
-**Shader Options** in the same screen has sliders for bloom, Forinthry's ember glow and the vignette, and a switch for
-each map's colour grading. To keep a pack of your own edits, copy the folder under another name first: the mod
-replaces `War of the Gods` whenever its version changes. To stop the mod installing it, set `installShaderPack=false`
-in the client's config. The pack also comes on its own, as `WarOfTheGods.zip` in the build's `shader-pack` artifact.
+**Shader Options** in the same screen has sliders for bloom, Forinthry's ember glow, how many fire arrows give light
+and the vignette, and a switch for each map's colour grading. To keep a pack of your own edits, copy the folder under
+another name first: the mod replaces `War of the Gods` whenever its version changes. To stop the mod installing it,
+set `installShaderPack=false` in the client's config. The pack also comes on its own, as `WarOfTheGods.zip` in the
+build's `shader-pack` artifact.
 
 ## How it knows the map
 
@@ -44,8 +45,10 @@ overworld never counts that many days, so the lobby gets no map's look. A new ma
   light, so unexplored lava gives nothing away.
 - Fire arrows' flames are drawn through `gbuffers_spidereyes` like glowing eyes, so they shine and bloom, and they
   light the blocks and creatures round them as a fire block does. Minecraft's lightmap only knows light from blocks,
-  so each frame the mod hands the pack's programs where up to 16 moving lights were drawn (`FireLights`, the
-  `wotgFireLights` uniforms in `lib/light.glsl`), and the programs add their block light to the lightmap's.
+  so each frame the mod hands the pack's programs where moving lights were drawn, nearest the camera first and arrows
+  in flight before stuck ones (`FireLights`, the `wotgFireLights` uniforms in `lib/light.glsl`), and the programs add
+  their block light to the lightmap's. The **Fire lights** shader option sets how many they take: 16 by default, up
+  to 64, 0 for none. Each one costs a little on every pixel drawn.
 - `composite` to `composite3` blur that into bloom: a narrow blur, then a wide one over it, each across and then
   down. One wide blur alone spaced its taps too far apart and drew the bloom in steps and squares. `final` grades each
   map's colours.

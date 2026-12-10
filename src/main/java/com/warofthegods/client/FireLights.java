@@ -17,13 +17,20 @@ import cpw.mods.fml.common.gameevent.TickEvent;
  * arrow are lit as round a fire block. Minecraft's lightmap only knows light from blocks, so each frame the pack's
  * programs are told where the moving lights were drawn the frame before (wotgFireLights in lib/light.glsl), and they
  * light what is near as block light. Only what was drawn gives light, so an arrow hidden in the fog of war lights
- * nothing. Without the pack, or under another one, it does nothing.
+ * nothing. They go nearest the camera first, arrows in flight before stuck ones, and the pack takes as many as its
+ * FIRE_LIGHTS shader option says. Without the pack, or under another one, it does nothing.
  */
 public final class FireLights {
 
-    /** As many lights as the pack's programs take, and how far one reaches, in blocks: as far as a fire block's. */
-    static final int MAX = 16;
+    /**
+     * The most lights the pack's programs can take (the top of its FIRE_LIGHTS slider), the most kept to choose them
+     * from, and how far one reaches, in blocks: as far as a fire block's.
+     */
+    static final int MAX = 64;
+    private static final int KEPT = 256;
     public static final float FIRE = 15;
+    /** Added to a stuck light's distance to put it after every light still moving. */
+    private static final double STUCK = 1e9;
     /** The uniforms in lib/light.glsl. */
     private static final String COUNT = "wotgFireLightCount";
     private static final String LIGHTS = "wotgFireLights";
@@ -32,7 +39,8 @@ public final class FireLights {
     /** The highest program name looked at: OptiFine makes some dozens of programs, numbered from 1 up. */
     private static final int HIGHEST_PROGRAM = 1024;
 
-    private static final float[] pending = new float[MAX * 4];
+    private static final float[] pending = new float[KEPT * 4];
+    private static final double[] order = new double[KEPT];
     private static int pendingCount;
     private static final FloatBuffer upload = BufferUtils.createFloatBuffer(MAX * 4);
     private static int uploadedCount;
@@ -48,16 +56,44 @@ public final class FireLights {
             .register(new FireLights());
     }
 
-    /** A light drawn this frame at x, y, z in the world, reaching strength blocks; given to the programs next frame. */
-    public static void add(double x, double y, double z, float strength) {
-        if (pendingCount >= MAX) {
+    /**
+     * A light drawn this frame at x, y, z in the world, distance blocks squared from the camera, reaching strength
+     * blocks; given to the programs next frame. A stuck one, such as an arrow in the ground, goes after moving ones.
+     */
+    public static void add(double x, double y, double z, double distanceSq, boolean stuck, float strength) {
+        if (pendingCount >= KEPT) {
             return;
         }
+        order[pendingCount] = distanceSq + (stuck ? STUCK : 0);
         int i = pendingCount++ * 4;
         pending[i] = (float) x;
         pending[i + 1] = (float) y;
         pending[i + 2] = (float) z;
         pending[i + 3] = strength;
+    }
+
+    /** Puts the first of the pending lights in order, up to MAX of them, and says how many. */
+    private static int sort(int count) {
+        int taken = Math.min(count, MAX);
+        for (int i = 0; i < taken; i++) {
+            int best = i;
+            for (int j = i + 1; j < count; j++) {
+                if (order[j] < order[best]) {
+                    best = j;
+                }
+            }
+            if (best != i) {
+                double o = order[i];
+                order[i] = order[best];
+                order[best] = o;
+                for (int k = 0; k < 4; k++) {
+                    float p = pending[i * 4 + k];
+                    pending[i * 4 + k] = pending[best * 4 + k];
+                    pending[best * 4 + k] = p;
+                }
+            }
+        }
+        return taken;
     }
 
     @SubscribeEvent
@@ -78,12 +114,13 @@ public final class FireLights {
             // New programs start with no lights; tell them again.
             uploadedCount = -1;
         }
-        if (!ownPack) {
+        if (!ownPack || programs.limit() == 0) {
             return;
         }
         if (count == 0 && uploadedCount == 0) {
             return;
         }
+        count = sort(count);
         upload.clear();
         upload.put(pending, 0, Math.max(count, 1) * 4);
         upload.flip();
