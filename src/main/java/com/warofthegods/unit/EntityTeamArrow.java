@@ -87,11 +87,6 @@ public class EntityTeamArrow extends EntityArrow {
         return dataWatcher.getWatchableObjectByte(FLAMING) != 0;
     }
 
-    @Override
-    public boolean canRenderOnFire() {
-        return isFlaming() || super.canRenderOnFire();
-    }
-
     /**
      * Sends it at where the target will be when it gets there, a little high for the drop over the distance, to do
      * about damage when it hits; a crit adds up to half again.

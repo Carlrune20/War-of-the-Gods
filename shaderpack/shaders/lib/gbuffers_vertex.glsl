@@ -11,6 +11,13 @@ varying float fogDist;
 varying vec3 viewPos;
 #endif
 
+#ifdef LIGHTMAP
+// Where it is in the world, for moving lights such as fire arrows (lib/light.glsl).
+uniform mat4 gbufferModelViewInverse;
+uniform vec3 cameraPosition;
+varying vec3 worldPos;
+#endif
+
 #if defined TERRAIN || defined WATER
 attribute vec4 mc_Entity;
 // The block's group from block.properties: 1 lava and fire, 2 ember rock, 3 water; see block.properties.
@@ -28,6 +35,9 @@ void main() {
 
 #ifdef SKY
     viewPos = pos.xyz;
+#endif
+#ifdef LIGHTMAP
+    worldPos = (gbufferModelViewInverse * pos).xyz + cameraPosition;
 #endif
 
 #ifdef DIFFUSE
