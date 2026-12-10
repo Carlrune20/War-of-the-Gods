@@ -6,9 +6,33 @@
 
 uniform sampler2D lightmap;
 
+// Moving lights, such as fire arrows: where each is in the world in xyz and how many blocks its light reaches in w.
+// The mod sets them each frame (FireLights); without it there are none.
+#define FIRE_LIGHTS 16
+uniform int wotgFireLightCount;
+uniform vec4 wotgFireLights[FIRE_LIGHTS];
+
 // Block light in x and sky light in y, each from 0 to 1.
 vec2 lightLevels(vec2 lmcoord) {
     return clamp((lmcoord - 0.03125) * 1.06667, 0.0, 1.0);
+}
+
+// The lightmap coordinates with the moving lights' block light added, falling off a level a block as a fire block's
+// does, so what a fire arrow passes is lit as by fire.
+vec2 withFireLights(vec2 lmcoord, vec3 worldPos) {
+    float level = 0.0;
+    for (int i = 0; i < FIRE_LIGHTS; i++) {
+        if (i >= wotgFireLightCount) {
+            break;
+        }
+        vec4 fire = wotgFireLights[i];
+        level = max(level, fire.w - distance(worldPos, fire.xyz));
+    }
+    if (level <= 0.0) {
+        return lmcoord;
+    }
+    // The inverse of lightLevels.
+    return vec2(max(lmcoord.x, min(level, 15.0) / 15.0 / 1.06667 + 0.03125), lmcoord.y);
 }
 
 // The light falling on a surface. It always starts from Minecraft's own lightmap, so night vision, the brightness

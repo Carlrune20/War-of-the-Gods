@@ -24,6 +24,10 @@ varying vec3 viewPos;
 varying float blockKind;
 #endif
 
+#ifdef LIGHTMAP
+varying vec3 worldPos;
+#endif
+
 varying vec4 color;
 varying vec2 texcoord;
 varying vec2 lmcoord;
@@ -87,7 +91,8 @@ void main() {
 #endif
 
 #ifdef LIGHTMAP
-    vec3 light = worldLight(lmcoord, map);
+    // Light from the world's blocks, and from fire arrows flying past.
+    vec3 light = worldLight(withFireLights(lmcoord, worldPos), map);
 #if defined TERRAIN
     if (blockKind > 0.5 && blockKind < 2.5) {
         // Lava and fire glow all over; ember rock only where its cracks are hot. Fog of war darkens what a team

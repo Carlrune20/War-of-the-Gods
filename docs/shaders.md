@@ -1,7 +1,7 @@
 # Shaders
 
 War of the Gods has an OptiFine shader pack of its own, with a look for each map. It works in first person and in
-the RTS view, far terrain included, and makes lava, ember rock, fire and the eyes of demons, ghosts, hellhounds,
+the RTS view, far terrain included, and makes lava, ember rock, fire, fire arrows and the eyes of demons, ghosts, hellhounds,
 gargoyles, dragons and centaurs glow.
 
 | Map | Look |
@@ -42,6 +42,10 @@ overworld never counts that many days, so the lobby gets no map's look. A new ma
 - What glows goes to `colortex4`: blocks listed in `block.properties` (lava, fire, glowstone and the mod's ember rock
   and fire) and glowing eyes, which the mod draws through `gbuffers_spidereyes`. Fog of war dims lava's glow with its
   light, so unexplored lava gives nothing away.
+- Fire arrows' flames are drawn through `gbuffers_spidereyes` like glowing eyes, so they shine and bloom, and they
+  light the blocks and creatures round them as a fire block does. Minecraft's lightmap only knows light from blocks,
+  so each frame the mod hands the pack's programs where up to 16 moving lights were drawn (`FireLights`, the
+  `wotgFireLights` uniforms in `lib/light.glsl`), and the programs add their block light to the lightmap's.
 - `composite` to `composite3` blur that into bloom: a narrow blur, then a wide one over it, each across and then
   down. One wide blur alone spaced its taps too far apart and drew the bloom in steps and squares. `final` grades each
   map's colours.

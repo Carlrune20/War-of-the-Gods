@@ -211,8 +211,13 @@ public final class ShaderPack {
         GL20.glDrawBuffers(farTerrainBuffers);
     }
 
+    /** Whether a shader program is drawing, as OptiFine's are while its shaders are on. */
+    static boolean programInUse() {
+        return GLContext.getCapabilities().OpenGL20 && GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM) != 0;
+    }
+
     /** Whether OptiFine's shader pack in use is this mod's. */
-    private static boolean isOwnPackInUse() {
+    static boolean isOwnPackInUse() {
         try {
             if (currentPackName == null) {
                 currentPackName = Class.forName("shadersmod.client.Shaders")
